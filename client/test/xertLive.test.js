@@ -114,6 +114,8 @@ test("the guidance reads like Xert's Magic Buckets screen", () => {
   assert.equal(magicGuide({ ...magic, state: "WARMUP", intervalsTotal: 0.4 }).intervals, "–");
   // An interval at its challenge level targets recovery power: it reads as a recovery.
   assert.equal(magicGuide({ ...magic, target: 85, recoveryPower: 92 }).state, "Recovery");
+  // An interval's first second still has the previous state's target, and no recovery time: still an interval.
+  assert.equal(magicGuide({ ...magic, target: 133, recoveryTimeLeft: 0 }).state, "Interval");
   // A recovery with nothing to spend on it targets 0.01 W: a coast.
   assert.deepEqual([magicGuide({ ...magic, target: 0.01 }).state, magicGuide({ ...magic, target: 0.01 }).power], ["Recovery", "0"]);
   assert.equal(magicGuide(null).power, "–");

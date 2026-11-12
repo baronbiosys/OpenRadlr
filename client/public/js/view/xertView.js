@@ -76,8 +76,9 @@ const MAGIC_STATES = {
 export function magicGuide(magic) {
   if (!magic) return { state: t("ride.xmb.start"), kind: "start", power: "–", intervals: "–", level: "–", timeLeft: "–" };
   // An interval that reached its challenge level stays INTERVAL in the engine, with recovery power as its target (the
-  // engine then recalculates recoveryPower, so compare with the interval's power): the rider sees what to do now.
-  const state = magic.state === "INTERVAL" && magic.target < magic.intervalPower ? "RECOVERY" : magic.state;
+  // engine then recalculates recoveryPower, so compare with the interval's power) and the recovery's time set: the
+  // rider sees what to do now. In an interval's first second the target is still the previous state's, without one.
+  const state = magic.state === "INTERVAL" && magic.target < magic.intervalPower && magic.recoveryTimeLeft > 0 ? "RECOVERY" : magic.state;
   const recovering = state === "RECOVERY";
   // The engine targets 0.01 W for "no power": a recovery with no low XSS to spare is a coast (0 W); elsewhere it
   // means the engine has no target yet (the first second of a cool-down), so endurance power.
