@@ -20,7 +20,7 @@ export const DEFAULT_PROFILE = Object.freeze({
   units: "metric",
   weightKg: 75,
   ftp: 200,
-  // Where the FTP came from: default | typed | estimated | tested.
+  // Where the FTP came from: default | typed | estimated | tested | xert.
   ftpSource: "default",
   ftpDate: null,
   ftpDismissed: null,

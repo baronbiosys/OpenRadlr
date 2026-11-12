@@ -101,6 +101,8 @@ pub struct Config {
     pub event_lobby_s: f64,
     /// Plausible-style page analytics for the browser client; `None` (default) = none.
     pub analytics: Option<Analytics>,
+    /// "Connect to Xert" (`OPENRADLR_XERT_URL`, `OPENRADLR_XERT_CLIENT_ID`); `None` (default) = off. See docs/xert.md.
+    pub xert: Option<Xert>,
     /// The operator's privacy policy, linked from the start menu (`OPENRADLR_PRIVACY_URL`).
     pub privacy_url: Option<String>,
     /// The OpenBikeNet server to share the velodrome with (`OPENRADLR_OBN_URL`); `None` = not connected.
@@ -119,6 +121,15 @@ pub struct Analytics {
     pub domain: String,
     /// URL of the tracking script (https).
     pub script: String,
+}
+
+/// The Xert server the client logs riders in to and loads the real-time engine from (docs/xert.md).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Xert {
+    /// Origin of the Xert server (https), e.g. `https://www.xertonline.com`.
+    pub url: String,
+    /// This server's OAuth client at Xert: a public client, used with PKCE.
+    pub client_id: String,
 }
 
 const DEFAULT_ANALYTICS_SCRIPT: &str = "https://plausible.io/js/script.js";
@@ -382,6 +393,36 @@ impl Config {
             }
         };
 
+        let xert_url = reader.raw("OPENRADLR_XERT_URL").filter(|u| !u.trim().is_empty());
+        let xert_client = reader.raw("OPENRADLR_XERT_CLIENT_ID").filter(|c| !c.trim().is_empty());
+        let xert = match (xert_url, xert_client) {
+            (None, None) => None,
+            (Some(url), Some(client_id)) => {
+                let url = url.trim().trim_end_matches('/').to_owned();
+                reader.check(
+                    "OPENRADLR_XERT_URL",
+                    &url,
+                    url.starts_with("https://") && !url["https://".len()..].contains('/'),
+                    "must be an https:// origin, without a path",
+                )?;
+                Some(Xert {
+                    url,
+                    client_id: client_id.trim().to_owned(),
+                })
+            }
+            (url, _) => {
+                return Err(ConfigError {
+                    key: if url.is_some() {
+                        "OPENRADLR_XERT_CLIENT_ID"
+                    } else {
+                        "OPENRADLR_XERT_URL"
+                    },
+                    value: String::new(),
+                    reason: "OPENRADLR_XERT_URL and OPENRADLR_XERT_CLIENT_ID must be set together".into(),
+                })
+            }
+        };
+
         let privacy_url = reader
             .raw("OPENRADLR_PRIVACY_URL")
             .map(|url| url.trim().to_owned())
@@ -449,6 +490,7 @@ impl Config {
             events,
             event_lobby_s,
             analytics,
+            xert,
             privacy_url,
             obn_url,
             obn_backoff_unit: Duration::from_secs(1),
@@ -690,6 +732,35 @@ mod tests {
         assert_eq!(c.obn_url.as_deref(), Some("wss://obn.example/v0"));
         let err = config(&[("OPENRADLR_OBN_URL", "https://x")]).unwrap_err();
         assert_eq!(err.key, "OPENRADLR_OBN_URL");
+    }
+
+    #[test]
+    fn xert_is_off_unless_both_are_set() {
+        assert_eq!(config(&[]).unwrap().xert, None);
+        let err = config(&[("OPENRADLR_XERT_URL", "https://xert.example")]).unwrap_err();
+        assert_eq!(err.key, "OPENRADLR_XERT_CLIENT_ID");
+        let err = config(&[("OPENRADLR_XERT_CLIENT_ID", "openradlr")]).unwrap_err();
+        assert_eq!(err.key, "OPENRADLR_XERT_URL");
+    }
+
+    #[test]
+    fn xert_takes_an_https_origin() {
+        let c = config(&[
+            ("OPENRADLR_XERT_URL", "https://xert.example/"),
+            ("OPENRADLR_XERT_CLIENT_ID", "openradlr"),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.xert,
+            Some(Xert {
+                url: "https://xert.example".into(),
+                client_id: "openradlr".into(),
+            })
+        );
+        for bad in ["http://xert.example", "https://xert.example/sdk", "javascript:alert(1)"] {
+            let err = config(&[("OPENRADLR_XERT_URL", bad), ("OPENRADLR_XERT_CLIENT_ID", "openradlr")]).unwrap_err();
+            assert_eq!(err.key, "OPENRADLR_XERT_URL", "{bad}");
+        }
     }
 
     #[test]

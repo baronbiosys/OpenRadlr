@@ -36,6 +36,7 @@
     <link rel="modulepreload" href="js/net/reconnector.js" />
     <link rel="modulepreload" href="js/net/strava.js" />
     <link rel="modulepreload" href="js/net/stravaUpload.js" />
+    <link rel="modulepreload" href="js/net/xert.js" />
     <link rel="modulepreload" href="js/profile/level.js" />
     <link rel="modulepreload" href="js/profile/profileStore.js" />
     <link rel="modulepreload" href="js/ride/afkPrompt.js" />
@@ -61,6 +62,7 @@
     <link rel="modulepreload" href="js/ride/vehicle.js" />
     <link rel="modulepreload" href="js/ride/virtualShifting.js" />
     <link rel="modulepreload" href="js/ride/workout.js" />
+    <link rel="modulepreload" href="js/ride/xertLive.js" />
     <link rel="modulepreload" href="js/route/geo.js" />
     <link rel="modulepreload" href="js/route/geometry.js" />
     <link rel="modulepreload" href="js/route/worldMap.js" />
@@ -97,6 +99,7 @@
     <link rel="modulepreload" href="js/view/workoutCards.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
+    <link rel="modulepreload" href="js/view/xertView.js" />
     <link rel="modulepreload" href="js/view3d/biomes/index.js" />
     <link rel="modulepreload" href="js/view3d/highlight.js" />
     <link rel="modulepreload" href="js/view3d/menuCamera.js" />
@@ -262,6 +265,21 @@
                 </div>
                 <p id="strava-hint" class="field-hint" hidden></p>
                 <p id="strava-message" class="warning" hidden></p>
+              </div>
+              <!-- Xert (docs/xert.md): shown where the server has "Connect to Xert" set up -->
+              <div id="xert-account" class="strava-line" hidden>
+                <div class="device-line">
+                  <svg class="xert-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h4.5l3.5 5.6L15.5 3H20l-5.7 9L20 21h-4.5L12 15.4 8.5 21H4l5.7-9z" /></svg>
+                  <span id="xert-connected" class="device-status ok" hidden><span data-i18n="xert.title">Xert</span> · <strong id="xert-signature">…</strong></span>
+                  <button type="button" id="xert-logout" class="secondary small" hidden data-i18n="xert.disconnect">Disconnect</button>
+                  <button type="button" id="xert-connect" class="small" hidden data-i18n="xert.connect">Connect to Xert</button>
+                </div>
+                <p id="xert-today" class="field-hint" hidden></p>
+                <div id="xert-actions" class="xert-actions" hidden>
+                  <label id="xert-freshness-field" hidden><span data-i18n="xert.freshness">How do you feel today?</span> <select id="xert-freshness"></select></label>
+                  <button type="button" id="xert-use-tp" class="secondary small ride-only" data-i18n="xert.useTp">Use Xert TP as FTP</button>
+                </div>
+                <p id="xert-message" class="warning" hidden></p>
               </div>
               <label><span data-i18n="rider.name">Name</span> <input id="name" name="name" maxlength="24" autocomplete="nickname" required /></label>
               <div class="field-row">
@@ -617,6 +635,11 @@
               <span class="upcoming-label" data-m="next-marker" data-i18n="ride.roadAhead">Road ahead</span>
               <canvas id="upcoming" class="canvas-upcoming" aria-label="Elevation of the next 2 km" data-i18n-attr="aria-label:ride.elevationOfTheNext"></canvas>
             </div>
+            <div class="xert-strip glass xert-only" hidden>
+              <div><span class="caption" data-i18n="ride.xert.mpa">MPA</span><span class="num-m" data-m="xert-mpa">–</span></div>
+              <div><span class="caption" data-i18n="ride.xert.xss">XSS</span><span class="num-m" data-m="xert-xss">–</span></div>
+              <div><span class="caption" data-i18n="ride.xert.xssr">XSS/h</span><span class="num-m" data-m="xert-xssr">–</span></div>
+            </div>
           </div>
 
           <!-- B · Broadcast -->
@@ -677,6 +700,8 @@
                 <div><span class="caption" data-i18n="ride.elapsed">Elapsed</span><span class="num-m" id="workout-elapsed">0:00</span></div>
                 <div><span class="caption" data-i18n="ride.remaining">Remaining</span><span class="num-m" id="workout-remaining">0:00</span></div>
                 <div><span class="caption" data-i18n="ride.avgPower">Avg power</span><span class="num-s" id="workout-avg">– W</span></div>
+                <div class="xert-only" hidden><span class="caption" data-i18n="ride.xert.mpa">MPA</span><span class="num-s" data-m="xert-mpa">–</span></div>
+                <div class="xert-only" hidden><span class="caption" data-i18n="ride.xert.xss">XSS</span><span class="num-s" data-m="xert-xss">–</span></div>
               </div>
             </div>
           </div>
@@ -894,6 +919,7 @@
                       <div class="workout-actions">
                         <button type="button" id="workout-start" data-i18n="drawer.startWorkout">Start workout</button>
                         <button type="button" id="workout-import" class="secondary" data-i18n="drawer.importZwo">Import .zwo</button>
+                        <button type="button" id="xert-wotd" class="secondary" hidden data-i18n="xert.wotd">Xert workout of the day</button>
                       </div>
                       <canvas id="workout-preview" class="canvas-workout-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
                       <p id="workout-description" class="field-hint"></p>
@@ -992,6 +1018,19 @@
               <p id="upload-status" class="visually-hidden" role="status" aria-live="polite" hidden></p>
               <p id="finish-strava-detail" class="visually-hidden" hidden></p>
               <p id="finish-strava-storage" class="visually-hidden" hidden data-i18n="strava.storageWarning">Upload status can’t be saved in this browser. Keep this page open until confirmed, or download your ride.</p>
+            </section>
+            <section id="finish-xert" class="strava-upload" aria-labelledby="finish-xert-title" hidden>
+              <div class="strava-row">
+                <div class="upload-identity">
+                  <svg class="xert-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h4.5l3.5 5.6L15.5 3H20l-5.7 9L20 21h-4.5L12 15.4 8.5 21H4l5.7-9z" /></svg>
+                  <h3 id="finish-xert-title" data-i18n="xert.title">Xert</h3>
+                  <span id="finish-xert-status" class="muted" role="status" aria-live="polite"></span>
+                </div>
+                <div class="upload-actions">
+                  <button type="button" id="upload-xert" class="small upload-action" data-i18n="xert.upload">Upload to Xert</button>
+                  <a id="finish-xert-activity" class="small upload-action" target="_blank" rel="noopener" hidden data-i18n="xert.view">View on Xert</a>
+                </div>
+              </div>
             </section>
             <details id="finish-files" class="finish-files">
               <summary data-i18n="finish.saveFiles">Download ride file</summary>

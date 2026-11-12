@@ -5,7 +5,7 @@ export function ftpProvenance(profile, { locale } = {}) {
   if (!profile.ftpSource || profile.ftpSource === "default") {
     return t("ftp.source.default");
   }
-  const how = { typed: t("ftp.source.typed"), estimated: t("ftp.source.estimated"), tested: t("ftp.source.tested") }[profile.ftpSource];
+  const how = { typed: t("ftp.source.typed"), estimated: t("ftp.source.estimated"), tested: t("ftp.source.tested"), xert: t("ftp.source.xert") }[profile.ftpSource];
   if (!how) return "";
   if (!profile.ftpDate) return t("ftp.source.plain", { how });
   const format = { day: "numeric", month: "short" };

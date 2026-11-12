@@ -91,6 +91,8 @@ pub struct ServerInfo {
     pub allow_paddle_mode: bool,
     /// Analytics the client should load, if the operator set one up.
     pub analytics: Option<config::Analytics>,
+    /// "Connect to Xert", if the operator set it up.
+    pub xert: Option<config::Xert>,
     /// The operator's privacy policy, if they set one.
     pub privacy_url: Option<String>,
     /// Seconds a rider lingers after their socket dies before being removed.

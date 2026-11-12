@@ -1,9 +1,10 @@
 //! Security headers for every response, so a server is hardened without the
 //! bundled Caddy too: no MIME sniffing, no framing, no referrer, and a
 //! Content-Security-Policy that only allows the server's own scripts (plus
-//! the analytics script's origin when the operator enabled analytics).
+//! the analytics script's origin when the operator enabled analytics, and the
+//! Xert server's when "Connect to Xert" is set up).
 
-use crate::config::Analytics;
+use crate::config::{Analytics, Xert};
 use axum::http::header::{self, HeaderName};
 
 /// The origin (`scheme://host[:port]`) of an absolute URL.
@@ -14,7 +15,7 @@ fn origin_of(url: &str) -> Option<&str> {
 }
 
 /// The Content-Security-Policy for the browser client.
-pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option<&str>) -> String {
+pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option<&str>, xert: Option<&Xert>) -> String {
     let analytics_origin = analytics.and_then(|a| origin_of(&a.script));
     let mut script = vec!["'self'"];
     // 'self' covers same-origin WebSockets in current browsers; the public
@@ -32,6 +33,12 @@ pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option
         script.push(origin);
         connect.push(origin.to_owned());
     }
+    // Xert's real-time engine is a WebAssembly module loaded from the Xert server, which the client
+    // also calls for the rider's data (docs/xert.md).
+    if let Some(xert) = xert {
+        script.extend(["'wasm-unsafe-eval'", xert.url.as_str()]);
+        connect.push(xert.url.clone());
+    }
     [
         "default-src 'self'".to_owned(),
         format!("script-src {}", script.join(" ")),
@@ -48,14 +55,18 @@ pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option
 }
 
 /// Headers set on every response (unless a handler set them already).
-pub fn security_headers(analytics: Option<&Analytics>, public_url: Option<&str>) -> Vec<(HeaderName, String)> {
+pub fn security_headers(
+    analytics: Option<&Analytics>,
+    public_url: Option<&str>,
+    xert: Option<&Xert>,
+) -> Vec<(HeaderName, String)> {
     vec![
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
         (header::X_FRAME_OPTIONS, "DENY".to_owned()),
         (header::REFERRER_POLICY, "no-referrer".to_owned()),
         (
             header::CONTENT_SECURITY_POLICY,
-            content_security_policy(analytics, public_url),
+            content_security_policy(analytics, public_url, xert),
         ),
     ]
 }
@@ -72,7 +83,7 @@ mod tests {
 
     #[test]
     fn only_own_scripts_without_analytics() {
-        let csp = content_security_policy(None, None);
+        let csp = content_security_policy(None, None, None);
         assert_eq!(directive(&csp, "script-src"), "script-src 'self'");
         assert_eq!(directive(&csp, "connect-src"), "connect-src 'self'");
         assert_eq!(directive(&csp, "frame-ancestors"), "frame-ancestors 'none'");
@@ -85,7 +96,7 @@ mod tests {
             domain: "ride.example.org".into(),
             script: "https://stats.example.org:8443/js/script.js".into(),
         };
-        let csp = content_security_policy(Some(&analytics), None);
+        let csp = content_security_policy(Some(&analytics), None, None);
         assert_eq!(
             directive(&csp, "script-src"),
             "script-src 'self' https://stats.example.org:8443"
@@ -98,12 +109,12 @@ mod tests {
 
     #[test]
     fn the_public_address_allows_its_websocket() {
-        let csp = content_security_policy(None, Some("https://ride.example.org"));
+        let csp = content_security_policy(None, Some("https://ride.example.org"), None);
         assert_eq!(
             directive(&csp, "connect-src"),
             "connect-src 'self' wss://ride.example.org"
         );
-        let csp = content_security_policy(None, Some("http://192.168.1.5:8080"));
+        let csp = content_security_policy(None, Some("http://192.168.1.5:8080"), None);
         assert_eq!(
             directive(&csp, "connect-src"),
             "connect-src 'self' ws://192.168.1.5:8080"
@@ -111,8 +122,25 @@ mod tests {
     }
 
     #[test]
+    fn xert_adds_its_origin_and_webassembly() {
+        let xert = Xert {
+            url: "https://xert.example".into(),
+            client_id: "openradlr".into(),
+        };
+        let csp = content_security_policy(None, None, Some(&xert));
+        assert_eq!(
+            directive(&csp, "script-src"),
+            "script-src 'self' 'wasm-unsafe-eval' https://xert.example"
+        );
+        assert_eq!(
+            directive(&csp, "connect-src"),
+            "connect-src 'self' https://xert.example"
+        );
+    }
+
+    #[test]
     fn every_response_is_hardened() {
-        let headers = security_headers(None, None);
+        let headers = security_headers(None, None, None);
         let get = |name: HeaderName| headers.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_str());
         assert_eq!(get(header::X_CONTENT_TYPE_OPTIONS), Some("nosniff"));
         assert_eq!(get(header::X_FRAME_OPTIONS), Some("DENY"));

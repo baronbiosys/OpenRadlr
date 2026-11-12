@@ -23,6 +23,9 @@ import { RidePause } from "./ride/ridePause.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
+import { CALLBACK_PARAM as XERT_CALLBACK_PARAM, XertClient } from "./net/xert.js";
+import { XertLive, loadXertEngine } from "./ride/xertLive.js";
+import { FRESHNESS, hudValues as xertHudValues, signatureLine as xertSignatureLine, todayLine as xertTodayLine } from "./view/xertView.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
@@ -431,6 +434,14 @@ const app = {
   rideMode: readSetting(RIDE_MODE_KEY),
   infoTimer: null,
   strava: new StravaClient(),
+  /** "Connect to Xert" (docs/xert.md): the client once /api/info names a Xert server, the rider's Xert
+   * data (undefined = not loaded, null = none), the engine module and this ride's live model. */
+  xert: null,
+  xertData: undefined,
+  xertSdk: null,
+  xertLive: null,
+  /** The address Xert sent the rider back to, until the menu knows the Xert server to finish the login with. */
+  xertCallback: null,
   uploadReceipts: new UploadReceipts(),
   finishUpload: null,
   recoveryUpload: null,
@@ -599,7 +610,7 @@ async function offerFtp() {
   if (!records.length || records[0].test) return;
   // Rides from before a typed or tested FTP was set must not argue it back up
   const { ftp, ftpDismissed: dismissed, ftpSource, ftpDate } = app.profile;
-  const since = (ftpSource === "tested" || ftpSource === "typed") && Number.isFinite(ftpDate) ? ftpDate : 0;
+  const since = (ftpSource === "tested" || ftpSource === "typed" || ftpSource === "xert") && Number.isFinite(ftpDate) ? ftpDate : 0;
   const suggestion = suggestFtp(records, { ftp, dismissed, since }, Date.now());
   if (!suggestion) return;
   const { title, detail } = ftpPromptText(suggestion);
@@ -776,6 +787,13 @@ function initStartMenu() {
     Promise.resolve(app.trainer?.retryControl?.()).catch(() => {});
   }, 1000);
   window.addEventListener("resize", () => app.menu && app.drawMenuStage());
+
+  // Coming back from Xert: finished once /api/info names the Xert server (renderXert).
+  if (new URLSearchParams(location.search).has(XERT_CALLBACK_PARAM)) {
+    app.xertCallback = location.href;
+    history.replaceState(null, "", location.pathname);
+  }
+  initXert();
 
   // Coming back from Strava: show what happened, then tidy the address bar.
   const params = new URLSearchParams(location.search);
@@ -995,6 +1013,7 @@ function renderAccount() {
 
 function renderStartMenu() {
   renderAccount();
+  renderXert();
   // Until the first answer: connecting, not "unreachable".
   const status = app.infoLoaded ? serverStatus(app.info) : { text: t("menu.server.connecting"), full: false, phoneFull: false, online: false };
   $("server-label").textContent = serverName(app.info);
@@ -1793,6 +1812,8 @@ function endRide() {
   if (!ride) return;
   app.finishUpload?.dispose();
   app.finishUpload = null;
+  app.xertLive?.dispose();
+  app.xertLive = null;
   app.ride = null;
   closeDrawers();
   app.menuDialog?.dispose();
@@ -2030,6 +2051,7 @@ function startRide() {
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
   app.parkedSince = new Map();
   app.exerciseSince = new Map();
+  startXertLive();
 
   if (app.workout) return startWorkout();
 
@@ -2499,9 +2521,174 @@ function studioFrame() {
   app.rideDistance = me ? app.distanceOffset + me.distance : app.rideDistance;
 
   // Offline the rider's last state is stale: they don't move until the server is back.
-  if (!app.finished && app.recorder.add({ t: Date.now(), distance: app.rideDistance, power, cadence, heartRate, speed: app.offline ? 0 : (me?.speed ?? 0), elevation: null })) updateSplits();
+  if (!app.finished && app.recorder.add({ t: Date.now(), distance: app.rideDistance, power, cadence, heartRate, speed: app.offline ? 0 : (me?.speed ?? 0), elevation: null })) {
+    updateSplits();
+    feedXert(power);
+  }
   const silentFor = time - (app.lastTrainerDataAt ?? app.rideStartedAt);
   $("trainer-warning").hidden = silentFor < 5;
+}
+
+// ----------------------------------------------------------------- xert ---
+// "Connect to Xert" (docs/xert.md): the rider logs in to Xert from the Rider panel. Their signature and day show
+// there, the ride shows Xert's live MPA and strain, the training panel loads Xert's workout of the day, and the
+// finished ride can be uploaded to Xert. The engine is loaded from the Xert server; none of Xert's code is here.
+
+/** The Xert client for the Xert server /api/info names, or null when this server hasn't set one up. */
+function xertClient() {
+  const config = app.info?.xert;
+  if (!config) return null;
+  if (app.xert?.url !== config.url || app.xert.clientId !== config.client_id) {
+    app.xert = new XertClient({ url: config.url, clientId: config.client_id, redirectUri: `${location.origin}/?${XERT_CALLBACK_PARAM}=callback` });
+    app.xertData = undefined;
+  }
+  return app.xert;
+}
+
+function initXert() {
+  $("xert-freshness").replaceChildren(
+    ...[["", "xert.freshness.none"], ...FRESHNESS].map(([value, key]) => {
+      const option = new Option(t(key), value);
+      option.dataset.i18n = key;
+      return option;
+    }),
+  );
+  $("xert-connect").addEventListener("click", async () => location.assign(await xertClient().loginUrl()));
+  $("xert-logout").addEventListener("click", () => {
+    app.xert?.logout();
+    app.xertData = undefined;
+    renderXert();
+  });
+  $("xert-use-tp").addEventListener("click", () => {
+    const tp = app.xertData?.signature?.ftp;
+    if (tp) applyFtp(Math.round(tp), "xert");
+  });
+  $("xert-freshness").addEventListener("change", async (event) => {
+    try {
+      await app.xert.setFreshness(event.target.value);
+      await loadXert();
+    } catch (error) {
+      xertMessage(t("xert.loadFailed", { message: error.message }));
+    }
+  });
+}
+
+function xertMessage(text) {
+  $("xert-message").textContent = text ?? "";
+  $("xert-message").hidden = !text;
+}
+
+/** The rider's signature (for the live model and their FTP) and today's Daily Summary. */
+async function loadXert() {
+  const xert = app.xert;
+  try {
+    const [info, today] = await Promise.all([xert.trainingInfo(), xert.today().catch(() => null)]);
+    if (app.xert !== xert) return;
+    app.xertData = { signature: info.signature, today };
+    xertMessage(null);
+  } catch (error) {
+    if (app.xert !== xert) return;
+    app.xertData = null;
+    xertMessage(error.status === 401 ? null : t("xert.loadFailed", { message: error.message }));
+  }
+  renderXert();
+}
+
+function renderXert() {
+  const xert = xertClient();
+  $("xert-account").hidden = !xert;
+  if (!xert) return;
+  if (app.xertCallback) {
+    const url = app.xertCallback;
+    app.xertCallback = null;
+    xert.completeLogin(url).then(loadXert, (error) => {
+      xertMessage(t("xert.loginFailed", { message: error.message }));
+      renderXert();
+    });
+  } else if (xert.connected && app.xertData === undefined) {
+    app.xertData = null;
+    loadXert();
+  }
+  const data = xert.connected ? app.xertData : null;
+  $("xert-connected").hidden = !xert.connected;
+  $("xert-logout").hidden = !xert.connected;
+  $("xert-connect").hidden = xert.connected;
+  $("xert-signature").textContent = data?.signature ? xertSignatureLine(data.signature) : "…";
+  const today = xertTodayLine(data?.today);
+  $("xert-today").hidden = !today;
+  $("xert-today").textContent = today;
+  $("xert-actions").hidden = !data?.signature;
+  const freshness = Boolean(data?.today?.freshness_feedback_available);
+  $("xert-freshness-field").hidden = !freshness;
+  if (freshness) $("xert-freshness").value = data.today.freshness_feedback ?? "";
+}
+
+/** Shows Xert's metrics in this ride's HUD and starts the live model, when the rider is connected. */
+async function startXertLive() {
+  const signature = app.xert?.connected ? app.xertData?.signature : null;
+  for (const element of document.querySelectorAll("#ride .xert-only")) element.hidden = !signature;
+  if (!signature) return;
+  const ride = app.ride;
+  try {
+    app.xertSdk ??= await loadXertEngine(app.xert.url);
+    if (app.ride === ride) app.xertLive = new XertLive(app.xertSdk, signature);
+  } catch (error) {
+    notify(t("xert.engineFailed", { message: error.message }));
+  }
+}
+
+/** One recorded second of power into the live model, and its numbers into the HUD. */
+function feedXert(power) {
+  if (!app.xertLive) return;
+  const values = xertHudValues(app.xertLive.push(Date.now(), power));
+  app.hud.set("xert-mpa", values.mpa);
+  app.hud.set("xert-xss", values.xss);
+  app.hud.set("xert-xssr", values.xssr);
+}
+
+async function loadXertWorkout() {
+  try {
+    const wotd = await app.xert.workoutOfTheDay();
+    if (!wotd) {
+      $("training-note").textContent = t("xert.wotdNone");
+      return;
+    }
+    const workout = parseZwo(wotd.zwo);
+    app.workouts.push(workout);
+    renderWorkoutOptions(app.workouts.length - 1);
+    $("training-note").textContent = t("training.imported", { name: workout.name });
+  } catch (error) {
+    $("training-note").textContent = t("xert.wotdFailed", { message: error.message });
+  }
+}
+
+/** The finish screen's "Upload to Xert", for a ride with real power while connected. */
+function setupXertUpload() {
+  const recorder = app.recorder;
+  const visible = !recorder.empty && hasRealPowerSource(app.trainer) && Boolean(app.xert?.connected);
+  $("finish-xert").hidden = !visible;
+  if (!visible) return;
+  const [button, status, link] = [$("upload-xert"), $("finish-xert-status"), $("finish-xert-activity")];
+  button.hidden = false;
+  button.disabled = false;
+  link.hidden = true;
+  status.textContent = "";
+  button.onclick = async () => {
+    button.disabled = true;
+    status.textContent = t("xert.uploading");
+    try {
+      const url = await app.xert.upload(recorder.toFit({ indoor: Boolean(app.studio), splits: app.finishSplits }), rideName());
+      if (app.recorder !== recorder) return;
+      status.textContent = "";
+      button.hidden = true;
+      link.hidden = !url;
+      if (url) link.href = url;
+      rideKept();
+    } catch (error) {
+      status.textContent = t("xert.uploadFailed", { message: error.message });
+      button.disabled = false;
+    }
+  };
 }
 
 // --------------------------------------------------------------- finish ---
@@ -2878,6 +3065,7 @@ function mountUpload(prefix, recorder, name, { indoor, splits = [], onSuccess, o
 function setupFinishUpload() {
   app.finishUpload?.dispose();
   app.finishUpload = null;
+  setupXertUpload();
   const recorder = app.recorder;
   const visible = !recorder.empty && hasRealPowerSource(app.trainer) && Boolean(app.info?.strava?.enabled);
   $("finish-strava").hidden = !visible;
@@ -3805,6 +3993,8 @@ function initTraining({ simulated, setSimPower }) {
   $("workout-skip").addEventListener("click", () => training.skipSegment());
   $("workout-stop").addEventListener("click", () => training.stopWorkout());
   $("workout-import").addEventListener("click", () => $("workout-file").click());
+  $("xert-wotd").hidden = !app.xert?.connected;
+  $("xert-wotd").addEventListener("click", loadXertWorkout);
   $("workout-file").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -4499,7 +4689,10 @@ function frame() {
     speed: app.offline ? 0 : (me?.speed ?? 0),
     elevation: me ? app.route.elevationAt(me.distance) : null,
   });
-  if (kept) updateSplits();
+  if (kept) {
+    updateSplits();
+    feedXert(power);
+  }
   if (me && !app.finished) checkMilestones(me, time);
 
   const draftText = draft ? t("hud.drafting", { percent: draft.savingPercent }) : "";

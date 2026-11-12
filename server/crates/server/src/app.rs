@@ -257,6 +257,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         allow_simulated_trainer: config.allow_simulated_trainer,
         allow_paddle_mode: config.allow_paddle_mode,
         analytics: config.analytics.clone(),
+        xert: config.xert.clone(),
         privacy_url: config.privacy_url.clone(),
         grace_s: config.grace_s,
     });
@@ -314,7 +315,11 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         stats: stats.clone(),
         afk: AfkStats::default(),
     };
-    let headers = crate::headers::security_headers(config.analytics.as_ref(), config.public_url.as_deref());
+    let headers = crate::headers::security_headers(
+        config.analytics.as_ref(),
+        config.public_url.as_deref(),
+        config.xert.as_ref(),
+    );
     Ok((router(state, config.static_dir.as_deref(), &headers), stats))
 }
 

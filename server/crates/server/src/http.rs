@@ -122,6 +122,9 @@ pub struct InfoResponse {
     /// Analytics script the client loads; absent unless the operator enabled it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analytics: Option<crate::config::Analytics>,
+    /// "Connect to Xert": the Xert server and this server's client there; absent unless set up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xert: Option<crate::config::Xert>,
     /// The operator's privacy policy; absent unless set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub privacy_url: Option<String>,
@@ -436,6 +439,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         simulated_trainer: state.allow_simulated_trainer,
         paddle_mode: state.allow_paddle_mode,
         analytics: state.info.analytics.clone(),
+        xert: state.info.xert.clone(),
         privacy_url: state.info.privacy_url.clone(),
         distance_m: {
             let totals = state.stats.snapshot();

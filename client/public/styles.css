@@ -3463,6 +3463,39 @@ body.riding {
   fill: #fc4c02;
 }
 
+/* Xert (docs/xert.md): its mark, the rider panel's actions and the cockpit's live metrics. */
+.xert-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: #e4002b;
+}
+
+/* The signature is longer than a Strava name: let it wrap rather than cut it off. */
+#xert-connected {
+  white-space: normal;
+}
+
+.xert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.xert-strip {
+  position: absolute;
+  right: var(--gap);
+  bottom: 28px;
+  display: flex;
+}
+
+.xert-strip > div {
+  padding: 8px 16px;
+  display: grid;
+  justify-items: center;
+}
+
 /* The Strava line is a device line without a dot: the mark, who you are, one action. */
 .strava-line .device-line > .device-status {
   min-width: 0;
