@@ -5,10 +5,13 @@ energy (HIE) and peak power (PP). It scores every ride's strain as XSS. With "Co
 Xert account in OpenRadlr and gets:
 
 - **Rider panel:**
-  - their Xert signature;
-  - today's Daily Summary (how much XSS is left of the day's target, and their training status);
-  - freshness feedback, when Xert takes it (not with a training plan forecast);
-  - **Use Xert TP as FTP**.
+  - **Connected to Xert:** the button turns into **Disconnect** on hover.
+  - **The signature** on one row (TP · HIE · PP), and **the Xert account** below it (username · weight). They
+    become the rider's: OpenRadlr's FTP is always Xert's TP, and the name and weight are the account's.
+  - **Freshness feedback**, when Xert takes it (not with a training plan forecast).
+  - **Xert's workout of the day**, when there is one: its name, power profile and XSS (low, high, peak), resolved
+    for the rider by `GET /oauth/workout/{path}`. **Load** marks it **Ready**, and the next ride starts with it on
+    the workout screen (ERG, or guided on power-only trainers).
 - **During a ride:** Xert's *Maximal Power Available* (MPA), the ride's XSS so far and the strain rate (XSS/h). They
   show in the cockpit and training layouts. Those layouts also show:
   - **the XSS buckets:** low, high and peak bars that fill towards today's targets with what's done today, this ride
@@ -17,8 +20,6 @@ Xert account in OpenRadlr and gets:
     the target power, intervals done of the total, the challenge level against its target, and the time left.
     Magic Buckets starts from what's left of today's targets; the guidance comes from Xert's engine (`setTargets` and
     `magicBuckets()`).
-- **Training panel:** **Xert workout of the day** loads the day's workout as a `.zwo`. It then runs like any
-  imported workout, in ERG or guided.
 - **Finish screen:** **Upload to Xert** sends the ride's FIT file. Like Strava, it's only offered for rides with real
   power.
 
@@ -56,8 +57,10 @@ sees the rider's Xert login or tokens.
    - An expired token is refreshed once; if that fails the rider is disconnected and can connect again.
      **Disconnect** forgets the tokens.
 2. **Rider data:** the client reads two endpoints when the menu loads.
-   - `GET /oauth/training_info` gives the signature.
+   - `GET /oauth/training_info` gives the signature and the workout of the day.
+   - `GET /oauth/user` gives the account (username and weight).
    - `GET /oauth/training/targets` gives the Daily Summary.
+   - Each ride start loads them again, so a second ride in the same session doesn't use stale numbers.
    - `view/xertView.js` turns them into text.
 3. **Live metrics** (`ride/xertLive.js`):
    - At the start of a ride the client imports the engine from `{OPENRADLR_XERT_URL}/sdk/v0/xert-sdk.js` and starts a
@@ -65,8 +68,10 @@ sees the rider's Xert login or tokens.
    - Every second the ride recorder keeps a sample, its power goes to the engine (`feedXert` in `main.js`), and the
      HUD shows `mpa`, `xss` and `xssr`.
    - The engine follows Xert's analysis of the whole ride, so the numbers match what Xert shows after the upload.
-4. **Workout of the day:** `GET /oauth/training_info?format=zwo` names a download URL. The `.zwo` is fetched with the
-   same token and goes through `parseZwo` (`ride/workout.js`), like an imported file.
+4. **Workout of the day:** `training_info`'s `wotd.workoutId` is fetched with `GET /oauth/workout/{path}`, which
+   resolves it to watts and seconds for the rider. `workoutSegments` (`net/xert.js`) turns its sets into OpenRadlr
+   segments: ramps, repeats with their rests, as fractions of FTP, capped at 3 × FTP like any workout. Xert doesn't
+   export every workout as `.zwo`, so the `.zwo` download isn't used.
 5. **Upload:** the finished ride's `recorder.toFit()` goes to `POST /oauth/upload`. The answer links to the activity
    on Xert.
 
