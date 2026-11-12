@@ -186,6 +186,7 @@ All settings live in `.env`; see [`.env.example`](.env.example) for descriptions
 | `OPENRADLR_MAX_CONNECTIONS_PER_IP` | `4` | Game connections per IP |
 | `OPENRADLR_MESSAGES_PER_SECOND` | `20` | Message rate limit per connection |
 | `OPENRADLR_STRAVA_CLIENT_ID` / `_SECRET` | – | Enable "Connect with Strava" |
+| `OPENRADLR_XERT_URL` / `_CLIENT_ID` | – | Enable "Connect to Xert": live MPA and strain, Xert's workout of the day, upload ([docs/xert.md](docs/xert.md)) |
 | `OPENRADLR_REQUIRE_STRAVA` | `false` | Riders must connect Strava to join |
 | `OPENRADLR_ALLOW_SIMULATED_TRAINER` | `true` | Offer the simulated trainer (set `false` in production) |
 | `OPENRADLR_ALLOW_PADDLE_MODE` | `true` | Offer phone paddles (tap left/right for power; no Strava, no ride files) |

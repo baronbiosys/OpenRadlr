@@ -1,0 +1,87 @@
+# Connect to Xert
+
+[Xert](https://www.xertonline.com) models a cyclist's fitness as a *signature*: threshold power (TP), high intensity
+energy (HIE) and peak power (PP). It scores every ride's strain as XSS. With "Connect to Xert", a rider links their
+Xert account in OpenRadlr and gets:
+
+- **Rider panel:**
+  - their Xert signature;
+  - today's Daily Summary (how much XSS is left of the day's target, and their training status);
+  - freshness feedback, when Xert takes it (not with a training plan forecast);
+  - **Use Xert TP as FTP**.
+- **During a ride:** Xert's *Maximal Power Available* (MPA), the ride's XSS so far and the strain rate (XSS/h). They
+  show in the cockpit and training layouts.
+- **Training panel:** **Xert workout of the day** loads the day's workout as a `.zwo`. It then runs like any
+  imported workout, in ERG or guided.
+- **Finish screen:** **Upload to Xert** sends the ride's FIT file. Like Strava, it's only offered for rides with real
+  power.
+
+It is off unless the server operator sets it up.
+
+## Setting it up
+
+Xert registers the server as a *public client* (no secret). Tell Xert:
+- the client ID you'd like;
+- the redirect URI, which is `OPENRADLR_PUBLIC_URL` followed by `/`;
+- the web origin, which is `OPENRADLR_PUBLIC_URL`. The browser calls Xert from there.
+
+Then set:
+
+```sh
+OPENRADLR_XERT_URL=https://www.xertonline.com   # an https:// origin, no path
+OPENRADLR_XERT_CLIENT_ID=your_client_id
+```
+
+Both must be set, or neither (`config.rs`). `/api/info` then carries `xert: {url, client_id}`, and the
+Content-Security-Policy (`headers.rs`) adds the Xert origin to `script-src` and `connect-src`, plus
+`'wasm-unsafe-eval'` so the engine's WebAssembly can run. Nothing else changes for servers without it.
+
+## How it works
+
+The browser talks to Xert directly. The OpenRadlr server only tells the client which Xert server to use: it never
+sees the rider's Xert login or tokens.
+
+1. **Login** (`net/xert.js`, `XertClient`): OAuth Authorization Code with PKCE.
+   - **Connect to Xert** creates a random verifier, keeps it in `sessionStorage` and sends the rider to Xert's
+     `/oauth/authorize` with its S256 challenge.
+   - Xert sends the rider back to `/?xert=callback&code=…&state=…`.
+   - The client checks the state, trades the code and verifier for tokens at `/oauth/token`, and keeps them in
+     `localStorage` (`openradlr.xert.v1`).
+   - An expired token is refreshed once; if that fails the rider is disconnected and can connect again.
+     **Disconnect** forgets the tokens.
+2. **Rider data:** the client reads two endpoints when the menu loads.
+   - `GET /oauth/training_info` gives the signature.
+   - `GET /oauth/training/targets` gives the Daily Summary.
+   - `view/xertView.js` turns them into text.
+3. **Live metrics** (`ride/xertLive.js`):
+   - At the start of a ride the client imports the engine from `{OPENRADLR_XERT_URL}/sdk/v0/xert-sdk.js` and starts a
+     `RideEngine` from the signature.
+   - Every second the ride recorder keeps a sample, its power goes to the engine (`feedXert` in `main.js`), and the
+     HUD shows `mpa`, `xss` and `xssr`.
+   - The engine follows Xert's analysis of the whole ride, so the numbers match what Xert shows after the upload.
+4. **Workout of the day:** `GET /oauth/training_info?format=zwo` names a download URL. The `.zwo` is fetched with the
+   same token and goes through `parseZwo` (`ride/workout.js`), like an imported file.
+5. **Upload:** the finished ride's `recorder.toFit()` goes to `POST /oauth/upload`. The answer links to the activity
+   on Xert.
+
+### Why none of Xert's code is in this repository
+
+The engine is Xert's and isn't open source. OpenRadlr loads it at runtime from the Xert server the operator
+configured, the same way it would call any web API. This repository holds only the integration: the OAuth client,
+the calls, and where the numbers show. Without a Xert server configured, none of it runs.
+
+## Tests
+
+The tests use fake `fetch`, storage and engine, so they need no Xert server:
+
+- `test/xert.test.js` covers:
+  - PKCE: the challenge is the verifier's SHA-256;
+  - the login round trip, and refusing a state this browser didn't start;
+  - token refresh on 401 and on expiry, and disconnecting when the refresh fails;
+  - the Daily Summary, freshness, the workout of the day, and upload.
+- `test/xertLive.test.js` covers loading the engine from the configured server, feeding it seconds and watts, and
+  the display text.
+- `headers.rs` and `config.rs` have unit tests for the CSP and for the settings.
+
+The API is described at https://www.xertonline.com/API.html. The engine's types are at
+`/sdk/v0/xert-sdk.d.ts` on the Xert server.
