@@ -3471,15 +3471,65 @@ body.riding {
   fill: #e4002b;
 }
 
-/* The Rider panel's Xert block: connected button, signature, account, workout of the day. */
-.xert-connected .xert-hover,
-.xert-connected:hover .xert-idle,
-.xert-connected:focus-visible .xert-idle {
+/* The Rider panel's Xert block: the button beside "Rider", signature, account, workout of the day. */
+.rider-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Xert's button: a light (red while connected, grey otherwise) and the logo; hover or focus shows what a click does. */
+.xert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 6%);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xert-badge[hidden] {
   display: none;
 }
 
-.xert-connected:hover .xert-hover,
-.xert-connected:focus-visible .xert-hover {
+.xert-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #6b7280;
+}
+
+.xert-badge[data-connected="true"] .xert-dot {
+  background: #e4002b;
+  box-shadow: 0 0 6px 1px rgb(228 0 43 / 75%);
+}
+
+.xert-logo {
+  height: 16px;
+  width: auto;
+}
+
+.xert-badge-hover {
+  display: none;
+  min-width: 52px;
+  text-align: center;
+}
+
+.xert-badge:is(:hover, :focus-visible) .xert-logo {
+  display: none;
+}
+
+.xert-badge[data-connected="true"]:is(:hover, :focus-visible) .xert-when-connected,
+.xert-badge:not([data-connected="true"]):is(:hover, :focus-visible) .xert-when-disconnected {
   display: inline;
 }
 

@@ -932,10 +932,11 @@ export default {
   "ride.xmb.intervals": "Intervalle",
   "ride.xmb.level": "Stufe",
   "ride.xmb.timeLeft": "Rest",
-  "xert.connected": "Mit Xert verbunden",
   "xert.wotdTitle": "Workout des Tages",
   "xert.wotdChart": "Leistungsprofil des Workouts des Tages",
   "xert.xss": "XSS",
   "xert.load": "Laden",
   "xert.ready": "Bereit",
+  "xert.connectShort": "Verbinden",
+  "xert.disconnectLabel": "Mit Xert verbunden: trennen",
 };

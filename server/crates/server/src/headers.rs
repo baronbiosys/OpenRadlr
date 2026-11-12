@@ -39,11 +39,16 @@ pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option
         script.extend(["'wasm-unsafe-eval'", xert.url.as_str()]);
         connect.push(xert.url.clone());
     }
+    // The Xert logo on the Connect button comes from the Xert server too.
+    let img = match xert {
+        Some(xert) => format!("img-src 'self' data: blob: {}", xert.url),
+        None => "img-src 'self' data: blob:".to_owned(),
+    };
     [
         "default-src 'self'".to_owned(),
         format!("script-src {}", script.join(" ")),
         format!("connect-src {}", connect.join(" ")),
-        "img-src 'self' data: blob:".to_owned(),
+        img,
         "style-src 'self'".to_owned(),
         "worker-src 'self'".to_owned(),
         "object-src 'none'".to_owned(),
@@ -136,6 +141,12 @@ mod tests {
             directive(&csp, "connect-src"),
             "connect-src 'self' https://xert.example"
         );
+        assert_eq!(
+            directive(&csp, "img-src"),
+            "img-src 'self' data: blob: https://xert.example"
+        );
+        let csp = content_security_policy(None, None, None);
+        assert_eq!(directive(&csp, "img-src"), "img-src 'self' data: blob:");
     }
 
     #[test]

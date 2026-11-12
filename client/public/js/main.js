@@ -2559,9 +2559,12 @@ function initXert() {
       return option;
     }),
   );
-  $("xert-connect").addEventListener("click", async () => location.assign(await xertClient().loginUrl()));
-  $("xert-logout").addEventListener("click", () => {
-    app.xert?.logout();
+  // One button: connected, it disconnects; otherwise it starts the login.
+  $("xert-badge").addEventListener("click", async () => {
+    const xert = xertClient();
+    if (!xert) return;
+    if (!xert.connected) return location.assign(await xert.loginUrl());
+    xert.logout();
     app.xertData = undefined;
     renderXert();
   });
@@ -2632,7 +2635,17 @@ function useXertProfile() {
 function renderXert() {
   const xert = xertClient();
   $("xert-account").hidden = !xert;
+  const badge = $("xert-badge");
+  badge.hidden = !xert;
   if (!xert) return;
+  // Xert's logo, served by the Xert server with its SDK (none of Xert's files are in this repository)
+  const logo = badge.querySelector(".xert-logo");
+  const logoUrl = `${xert.url}/sdk/v0/xert-logo-white.svg`;
+  if (logo.getAttribute("src") !== logoUrl) logo.src = logoUrl;
+  badge.dataset.connected = String(xert.connected);
+  const label = xert.connected ? "xert.disconnectLabel" : "xert.connect";
+  badge.setAttribute("aria-label", t(label));
+  badge.dataset.i18nAttr = `aria-label:${label}`;
   if (app.xertCallback) {
     const url = app.xertCallback;
     app.xertCallback = null;
@@ -2645,8 +2658,6 @@ function renderXert() {
     loadXert();
   }
   const data = xert.connected ? app.xertData : null;
-  $("xert-logout").hidden = !xert.connected;
-  $("xert-connect").hidden = xert.connected;
   $("xert-signature").hidden = !data?.signature;
   $("xert-signature").textContent = data?.signature ? xertSignatureLine(data.signature) : "";
   const user = xertUserLine(data?.user);

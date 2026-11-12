@@ -253,7 +253,16 @@
 
           <form id="profile-form" class="card start-panel" novalidate>
             <fieldset>
-              <legend data-i18n="rider.title">Rider</legend>
+              <legend class="rider-legend">
+                <span data-i18n="rider.title">Rider</span>
+                <!-- Xert (docs/xert.md): a red dot while connected; hover says what a click does (Disconnect, or Connect) -->
+                <button type="button" id="xert-badge" class="xert-badge" aria-label="Connect to Xert" data-i18n-attr="aria-label:xert.connect" hidden>
+                  <span class="xert-dot" aria-hidden="true"></span>
+                  <img class="xert-logo" alt="Xert" data-i18n-attr="alt:xert.title" />
+                  <span class="xert-badge-hover xert-when-connected" data-i18n="xert.disconnect">Disconnect</span>
+                  <span class="xert-badge-hover xert-when-disconnected" data-i18n="xert.connectShort">Connect</span>
+                </button>
+              </legend>
               <!-- Strava: who you are once connected, an offer otherwise, a callout where the server needs it -->
               <div id="account" class="strava-line" hidden>
                 <div class="device-line">
@@ -268,12 +277,6 @@
               </div>
               <!-- Xert (docs/xert.md): shown where the server has "Connect to Xert" set up -->
               <div id="xert-account" class="strava-line xert-account" hidden>
-                <div class="device-line">
-                  <svg class="xert-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h4.5l3.5 5.6L15.5 3H20l-5.7 9L20 21h-4.5L12 15.4 8.5 21H4l5.7-9z" /></svg>
-                  <!-- Connected: the button reads "Connected to Xert" and offers "Disconnect" on hover or focus -->
-                  <button type="button" id="xert-logout" class="secondary small xert-connected" hidden><span class="xert-idle" data-i18n="xert.connected">Connected to Xert</span><span class="xert-hover" data-i18n="xert.disconnect">Disconnect</span></button>
-                  <button type="button" id="xert-connect" class="small" hidden data-i18n="xert.connect">Connect to Xert</button>
-                </div>
                 <p id="xert-signature" class="xert-row" hidden></p>
                 <p id="xert-user" class="xert-row muted" hidden></p>
                 <label id="xert-freshness-field" class="xert-row" hidden><span data-i18n="xert.freshness">How do you feel today?</span> <select id="xert-freshness"></select></label>
