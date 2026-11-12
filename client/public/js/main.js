@@ -2719,7 +2719,10 @@ async function startXertLive() {
 /** One recorded second of power into the live model, and its numbers into the HUD. */
 function feedXert(power) {
   if (!app.xertLive) return;
-  const metrics = app.xertLive.push(Date.now(), power);
+  // The second and watts the ride file gets (fitFile.js rounds both), so the live numbers are what Xert calculates
+  // from the upload.
+  const sample = app.recorder.samples.at(-1);
+  const metrics = app.xertLive.push(Math.round(sample.t / 1000) * 1000, Math.round(sample.power || 0));
   const values = xertHudValues(metrics);
   renderXertMpa(metrics, power);
   if (metrics && app.xertBreakthrough?.push(power, metrics.mpa)) showBreakthrough();
