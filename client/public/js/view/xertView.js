@@ -95,3 +95,13 @@ export function magicGuide(magic) {
     timeLeft: formatDuration(recovering ? magic.recoveryTimeLeft : magic.timeLeft),
   };
 }
+
+/**
+ * Xert's MPA gauge, as the remote player draws it: the arc's pink part is the engine's `energyLeft` (full when fresh,
+ * before the first second too). `over`: riding above MPA, which the remote player marks in purple.
+ */
+export function mpaGauge(metrics, signature, power) {
+  if (!signature) return { fraction: 1, mpa: "–", over: false, tp: "–", pp: "–" };
+  const mpa = metrics?.mpa ?? signature.pp;
+  return { fraction: Math.min(1, Math.max(0, metrics?.energyLeft ?? 1)), mpa: round(mpa), over: Number(power) > mpa, tp: round(signature.ftp), pp: round(signature.pp) };
+}

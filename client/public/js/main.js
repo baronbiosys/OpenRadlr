@@ -24,8 +24,9 @@ import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { CALLBACK_PARAM as XERT_CALLBACK_PARAM, XertClient, workoutSegments as xertWorkoutSegments } from "./net/xert.js";
-import { XertLive, loadXertEngine } from "./ride/xertLive.js";
-import { FRESHNESS, buckets as xertBuckets, hudValues as xertHudValues, magicGuide as xertMagicGuide, signatureLine as xertSignatureLine, userLine as xertUserLine, workoutXss as xertWorkoutXss } from "./view/xertView.js";
+import { BreakthroughWatch, XertLive, loadXertEngine } from "./ride/xertLive.js";
+import { confettiPieces } from "./view/confetti.js";
+import { FRESHNESS, buckets as xertBuckets, hudValues as xertHudValues, magicGuide as xertMagicGuide, mpaGauge as xertMpaGauge, signatureLine as xertSignatureLine, userLine as xertUserLine, workoutXss as xertWorkoutXss } from "./view/xertView.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
@@ -2701,10 +2702,12 @@ async function startXertLive() {
   // The buckets need the day's targets: without a Daily Summary there's nothing to fill.
   for (const element of document.querySelectorAll("#ride .xert-buckets")) element.hidden = !app.xertData?.today?.day;
   renderXertBuckets(null);
+  renderXertMpa(null, 0);
   try {
     app.xertSdk ??= await loadXertEngine(app.xert.url);
     if (app.ride !== ride) return;
     app.xertLive = new XertLive(app.xertSdk, signature);
+    app.xertBreakthrough = new BreakthroughWatch(5);
     // Magic Buckets works towards what's left of today's targets.
     const remaining = app.xertData?.today?.day?.remaining;
     if (remaining) app.xertLive.setTargets(remaining);
@@ -2718,7 +2721,8 @@ function feedXert(power) {
   if (!app.xertLive) return;
   const metrics = app.xertLive.push(Date.now(), power);
   const values = xertHudValues(metrics);
-  app.hud.set("xert-mpa", values.mpa);
+  renderXertMpa(metrics, power);
+  if (metrics && app.xertBreakthrough?.push(power, metrics.mpa)) showBreakthrough();
   app.hud.set("xert-xss", values.xss);
   app.hud.set("xert-xssr", values.xssr);
   renderXertBuckets(metrics);
@@ -2732,6 +2736,44 @@ function feedXert(power) {
     element.dataset.xmb = guide.kind;
     // A workout running has its own targets: Magic Buckets' guidance steps aside, the buckets stay.
     element.hidden = Boolean(app.training?.workout);
+  }
+}
+
+/** "Breakthrough!" in the middle of the screen with a confetti burst; it clears itself after a few seconds. */
+function showBreakthrough() {
+  const overlay = document.querySelector("#ride .xert-breakthrough");
+  if (!overlay) return;
+  const confetti = overlay.querySelector(".xert-confetti");
+  confetti.replaceChildren(
+    ...confettiPieces(70).map((piece) => {
+      const span = document.createElement("span");
+      for (const [name, value] of Object.entries({ dx: `${piece.dx}px`, dy: `${piece.dy}px`, turn: `${piece.turn}deg`, colour: piece.colour, size: `${piece.size}px`, delay: `${piece.delay}ms` })) {
+        span.style.setProperty(`--${name}`, value);
+      }
+      return span;
+    }),
+  );
+  // Restart the animation when a second breakthrough comes while the first is still showing
+  const text = overlay.querySelector(".xert-breakthrough-text");
+  overlay.hidden = true;
+  void text.offsetWidth;
+  overlay.hidden = false;
+  clearTimeout(app.xertBreakthroughTimer);
+  app.xertBreakthroughTimer = setTimeout(() => {
+    overlay.hidden = true;
+    confetti.replaceChildren();
+  }, 3400);
+}
+
+/** The MPA gauge: MPA in the middle, the energy above threshold left as the pink arc, purple above MPA. */
+function renderXertMpa(metrics, power) {
+  const gauge = xertMpaGauge(metrics, app.xertData?.signature, power);
+  app.hud.set("xert-mpa", gauge.mpa);
+  app.hud.set("xert-tp", gauge.tp);
+  app.hud.set("xert-pp", gauge.pp);
+  for (const element of document.querySelectorAll("#ride .xert-mpa")) {
+    element.querySelector(".xert-mpa-fill").style.strokeDasharray = `${Math.round(gauge.fraction * 1000) / 10} 100`;
+    element.dataset.over = String(gauge.over);
   }
 }
 

@@ -72,6 +72,7 @@
     <link rel="modulepreload" href="js/util/format.js" />
     <link rel="modulepreload" href="js/util/wakeLock.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
+    <link rel="modulepreload" href="js/view/confetti.js" />
     <link rel="modulepreload" href="js/view/deviceSetup.js" />
     <link rel="modulepreload" href="js/view/events.js" />
     <link rel="modulepreload" href="js/view/ftpPrompt.js" />
@@ -619,7 +620,27 @@
           </div>
 
           <!-- Xert's XSS buckets (docs/xert.md): the cockpit and training layouts, while connected to Xert -->
-          <div class="xert-buckets glass xert-only" role="group" aria-label="XSS buckets" data-i18n-attr="aria-label:ride.xert.buckets" hidden>
+          <!-- Xert: power above MPA for 5 seconds -->
+          <div class="xert-breakthrough" aria-live="assertive" hidden>
+            <div class="xert-confetti" aria-hidden="true"></div>
+            <strong class="xert-breakthrough-text" data-i18n="ride.xert.breakthrough">Breakthrough!</strong>
+          </div>
+          <div class="xert-column xert-only" hidden>
+          <!-- Xert's MPA gauge, as the remote player draws it: pink is the energy above threshold left -->
+          <div class="xert-mpa glass" data-over="false">
+            <div class="xert-mpa-dial">
+              <svg viewBox="0 0 120 66" aria-hidden="true">
+                <path class="xert-mpa-track" d="M12 60 A48 48 0 0 1 108 60" pathLength="100" />
+                <path class="xert-mpa-fill" d="M12 60 A48 48 0 0 1 108 60" pathLength="100" />
+              </svg>
+              <span class="xert-mpa-text"><span class="xert-mpa-caption" data-i18n="ride.xert.mpa">MPA</span><span class="xert-mpa-value"><span data-m="xert-mpa">–</span><small>W</small></span></span>
+            </div>
+            <div class="xert-mpa-ends">
+              <span><span data-i18n="ride.xert.tp">TP</span> <span data-m="xert-tp">–</span></span>
+              <span><span data-i18n="ride.xert.pp">PP</span> <span data-m="xert-pp">–</span></span>
+            </div>
+          </div>
+          <div class="xert-buckets glass" role="group" aria-label="XSS buckets" data-i18n-attr="aria-label:ride.xert.buckets" hidden>
             <div class="xmb-guide" data-xmb="start">
               <span class="xmb-state" data-m="xmb-state" data-i18n="ride.xmb.start">Start</span>
               <span class="xmb-power"><span data-m="xmb-power">–</span> W</span>
@@ -650,6 +671,7 @@
             </div>
             </div>
           </div>
+          </div>
 
           <!-- A · Cockpit -->
           <div class="layout layout-cockpit">
@@ -677,7 +699,6 @@
               <canvas id="upcoming" class="canvas-upcoming" aria-label="Elevation of the next 2 km" data-i18n-attr="aria-label:ride.elevationOfTheNext"></canvas>
             </div>
             <div class="xert-strip glass xert-only" hidden>
-              <div><span class="caption" data-i18n="ride.xert.mpa">MPA</span><span class="num-m" data-m="xert-mpa">–</span></div>
               <div><span class="caption" data-i18n="ride.xert.xss">XSS</span><span class="num-m" data-m="xert-xss">–</span></div>
               <div><span class="caption" data-i18n="ride.xert.xssr">XSS/h</span><span class="num-m" data-m="xert-xssr">–</span></div>
             </div>
@@ -741,7 +762,6 @@
                 <div><span class="caption" data-i18n="ride.elapsed">Elapsed</span><span class="num-m" id="workout-elapsed">0:00</span></div>
                 <div><span class="caption" data-i18n="ride.remaining">Remaining</span><span class="num-m" id="workout-remaining">0:00</span></div>
                 <div><span class="caption" data-i18n="ride.avgPower">Avg power</span><span class="num-s" id="workout-avg">– W</span></div>
-                <div class="xert-only" hidden><span class="caption" data-i18n="ride.xert.mpa">MPA</span><span class="num-s" data-m="xert-mpa">–</span></div>
                 <div class="xert-only" hidden><span class="caption" data-i18n="ride.xert.xss">XSS</span><span class="num-s" data-m="xert-xss">–</span></div>
               </div>
             </div>

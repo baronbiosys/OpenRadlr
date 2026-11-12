@@ -939,4 +939,7 @@ export default {
   "xert.ready": "Ready",
   "xert.connectShort": "Connect",
   "xert.disconnectLabel": "Connected to Xert: disconnect",
+  "ride.xert.tp": "TP",
+  "ride.xert.pp": "PP",
+  "ride.xert.breakthrough": "Breakthrough!",
 };

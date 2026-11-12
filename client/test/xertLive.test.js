@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { XertLive, loadXertEngine } from "../public/js/ride/xertLive.js";
-import { buckets, hudValues, magicGuide, signatureLine, userLine, workoutXss } from "../public/js/view/xertView.js";
+import { BreakthroughWatch, XertLive, loadXertEngine } from "../public/js/ride/xertLive.js";
+import { confettiPieces } from "../public/js/view/confetti.js";
+import { buckets, hudValues, magicGuide, mpaGauge, signatureLine, userLine, workoutXss } from "../public/js/view/xertView.js";
 
 /** Stands in for the Xert engine: records what it's given. */
 function fakeSdk() {
@@ -119,4 +120,33 @@ test("the guidance reads like Xert's Magic Buckets screen", () => {
   // A recovery with nothing to spend on it targets 0.01 W: a coast.
   assert.deepEqual([magicGuide({ ...magic, target: 0.01 }).state, magicGuide({ ...magic, target: 0.01 }).power], ["Recovery", "0"]);
   assert.equal(magicGuide(null).power, "–");
+});
+
+test("the MPA gauge: full when fresh, the engine's energy left, purple above MPA", () => {
+  const signature = { pp: 713, ftp: 178, hie: 11.5 };
+  assert.deepEqual(mpaGauge(null, signature, 150), { fraction: 1, mpa: "713", over: false, tp: "178", pp: "713" });
+  assert.deepEqual(mpaGauge({ mpa: 520.4, energyLeft: 0.75 }, signature, 600), { fraction: 0.75, mpa: "520", over: true, tp: "178", pp: "713" });
+  assert.equal(mpaGauge({ mpa: 178, energyLeft: -0.01 }, signature, 100).fraction, 0);
+  assert.equal(mpaGauge(null, null, 100).mpa, "–");
+});
+
+test("a breakthrough is power above MPA for 5 seconds in a row, once per stretch", () => {
+  const watch = new BreakthroughWatch(5);
+  const seconds = (pairs) => pairs.map(([power, mpa]) => watch.push(power, mpa));
+  assert.deepEqual(seconds([[500, 480], [500, 470], [500, 460], [500, 455], [500, 450]]), [false, false, false, false, true]);
+  assert.deepEqual(seconds([[500, 445], [500, 440]]), [false, false]);
+  // Back under MPA: the next stretch counts from the start
+  assert.deepEqual(seconds([[300, 440], [500, 430], [500, 425], [500, 420], [500, 415], [500, 410]]), [false, false, false, false, false, true]);
+  // No data is not above MPA
+  assert.equal(new BreakthroughWatch(1).push(undefined, 400), false);
+});
+
+test("confetti pieces fly from the middle in Xert's colours", () => {
+  let n = 0;
+  const pieces = confettiPieces(3, () => [0, 0.5, 0.99][n++ % 3]);
+  assert.equal(pieces.length, 3);
+  for (const piece of pieces) {
+    assert.ok(Number.isFinite(piece.dx) && Number.isFinite(piece.dy) && piece.size >= 6 && piece.size <= 12);
+    assert.match(piece.colour, /^#[0-9a-f]{6}$/);
+  }
 });

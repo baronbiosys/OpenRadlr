@@ -3595,23 +3595,228 @@ body.riding {
 
 /* Xert's XSS buckets, as Xert's remote player draws them: low, high and peak fill from the bottom towards the
    day's target (above each bar), with what's done below; a full bucket gets a check. */
-.xert-buckets {
+/* Top right in the cockpit and training layouts: the MPA gauge, and the buckets card below it. */
+.xert-column {
   position: absolute;
   top: 92px;
   right: var(--gap);
   display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.ride[data-layout="cockpit"] .xert-column:not([hidden]),
+.ride[data-layout="training"] .xert-column:not([hidden]) {
+  display: flex;
+}
+
+/* The training layout has its workout buttons (Skip block, intensity, Stop) top right: the column goes below them. */
+.ride[data-layout="training"] .xert-column {
+  top: 136px;
+}
+
+.xert-buckets {
+  display: grid;
   gap: 10px;
   padding: 10px 14px;
 }
 
-.ride[data-layout="cockpit"] .xert-buckets:not([hidden]),
-.ride[data-layout="training"] .xert-buckets:not([hidden]) {
-  display: grid;
+.xert-buckets[hidden] {
+  display: none;
 }
 
-/* The training layout has its workout buttons (Skip block, intensity, Stop) top right: the buckets go below them. */
-.ride[data-layout="training"] .xert-buckets {
-  top: 136px;
+/* The MPA gauge: Xert's pink arc for the energy above threshold left, grey for what's used; MPA in the middle,
+   purple when the rider is above it (as the remote player's power gauge). */
+.xert-mpa {
+  --mpa: #e24a88;
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px 10px;
+}
+
+.xert-mpa[data-over="true"] {
+  --mpa: #b944d3;
+}
+
+.xert-mpa-dial {
+  position: relative;
+  width: 168px;
+  margin: 0 auto;
+}
+
+.xert-mpa svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.xert-mpa path {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.xert-mpa-track {
+  stroke: rgb(255 255 255 / 16%);
+}
+
+.xert-mpa-fill {
+  stroke: var(--mpa);
+  stroke-dasharray: 100 100;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--mpa) 55%, transparent));
+  transition: stroke-dasharray 0.5s ease, stroke 0.3s ease;
+}
+
+/* MPA inside the arc: a small caption over the value. */
+.xert-mpa-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+
+.xert-mpa-caption {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--hud-muted);
+}
+
+.xert-mpa-value {
+  margin-top: 3px;
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.3s ease;
+}
+
+.xert-mpa-value small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hud-muted);
+}
+
+.xert-mpa[data-over="true"] .xert-mpa-value {
+  color: var(--mpa);
+}
+
+/* "Breakthrough!": power above MPA for 5 seconds. The words pop in the middle of the screen with a confetti burst. */
+.xert-breakthrough {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.xert-breakthrough[hidden] {
+  display: none;
+}
+
+.xert-breakthrough-text {
+  font-size: clamp(40px, 7vw, 84px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: linear-gradient(100deg, #e24a88, #b944d3 55%, #e24a88);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 18px rgb(185 68 211 / 55%));
+  animation: xert-breakthrough 3.2s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+
+@keyframes xert-breakthrough {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  25% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.04);
+    opacity: 0;
+  }
+}
+
+.xert-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.xert-confetti span {
+  position: absolute;
+  width: var(--size);
+  height: calc(var(--size) * 0.45);
+  border-radius: 2px;
+  background: var(--colour);
+  animation: xert-confetti 2.2s cubic-bezier(0.15, 0.7, 0.4, 1) var(--delay) forwards;
+}
+
+@keyframes xert-confetti {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--dy) + 140px)) rotate(var(--turn));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xert-breakthrough-text {
+    animation: xert-breakthrough-still 3.2s linear forwards;
+  }
+  .xert-confetti {
+    display: none;
+  }
+}
+
+@keyframes xert-breakthrough-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The arc's ends: empty is MPA down to TP, full is MPA at peak power. */
+.xert-mpa-ends {
+  display: flex;
+  justify-content: space-between;
+  width: 168px;
+  margin: 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--hud-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xert-mpa-fill {
+    transition: none;
+  }
 }
 
 .xmb-row {

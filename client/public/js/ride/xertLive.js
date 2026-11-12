@@ -43,3 +43,23 @@ export class XertLive {
     this.engine = null;
   }
 }
+
+/**
+ * A breakthrough: power above MPA for `seconds` recorded seconds in a row. `push` once per second; true on the
+ * second it happens, once per stretch above MPA (power back at or below MPA starts a new one).
+ */
+export class BreakthroughWatch {
+  constructor(seconds = 5) {
+    this.seconds = seconds;
+    this.streak = 0;
+  }
+
+  push(power, mpa) {
+    if (!(Number.isFinite(power) && Number.isFinite(mpa) && power > mpa)) {
+      this.streak = 0;
+      return false;
+    }
+    this.streak += 1;
+    return this.streak === this.seconds;
+  }
+}
