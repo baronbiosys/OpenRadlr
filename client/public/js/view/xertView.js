@@ -1,7 +1,7 @@
 /** Text for the Xert integration (docs/xert.md): pure, so it is tested without a page. */
 
 import { t } from "../i18n/i18n.js";
-import { formatDuration, formatNumber } from "../util/format.js";
+import { formatDuration, formatNumber, kgToDisplay, weightUnit } from "../util/format.js";
 
 /** Xert's freshness feedback: the values the API takes, and the key of each one's label. */
 export const FRESHNESS = [
@@ -19,13 +19,16 @@ export function signatureLine(signature) {
   return t("xert.signature", { tp: round(signature.ftp), hie: formatNumber(Math.round(signature.hie * 10) / 10), pp: round(signature.pp) });
 }
 
-/** Today's Daily Summary in one line: what's left of the day's XSS, and the training status. */
-export function todayLine(summary) {
-  const day = summary?.day;
-  if (!day?.daily) return "";
-  const parts = [t("xert.today", { remaining: round(Math.max(0, day.remaining?.xss ?? 0)), daily: round(day.daily.xss) })];
-  if (summary.training_status) parts.push(summary.training_status);
-  return parts.join(" · ");
+/** "xert4 · 62 kg" (in the rider's units) from oauth/user. */
+export function userLine(user) {
+  if (!user?.username) return "";
+  return user.weight > 0 ? `${user.username} · ${formatNumber(kgToDisplay(user.weight))} ${weightUnit()}` : user.username;
+}
+
+/** A workout's XSS and its low, high and peak parts, as Xert shows them: whole low, tenths for high and peak. */
+export function workoutXss(workout) {
+  const value = (key) => Math.max(0, Number(workout?.[key]) || 0);
+  return { xss: round(value("xss")), xlss: round(value("xlss")), xhss: tenths(value("xhss")), xpss: tenths(value("xpss")) };
 }
 
 const tenths = (value) => formatNumber(Math.round(value * 10) / 10);

@@ -23,9 +23,9 @@ import { RidePause } from "./ride/ridePause.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
-import { CALLBACK_PARAM as XERT_CALLBACK_PARAM, XertClient } from "./net/xert.js";
+import { CALLBACK_PARAM as XERT_CALLBACK_PARAM, XertClient, workoutSegments as xertWorkoutSegments } from "./net/xert.js";
 import { XertLive, loadXertEngine } from "./ride/xertLive.js";
-import { FRESHNESS, buckets as xertBuckets, hudValues as xertHudValues, magicGuide as xertMagicGuide, signatureLine as xertSignatureLine, todayLine as xertTodayLine } from "./view/xertView.js";
+import { FRESHNESS, buckets as xertBuckets, hudValues as xertHudValues, magicGuide as xertMagicGuide, signatureLine as xertSignatureLine, userLine as xertUserLine, workoutXss as xertWorkoutXss } from "./view/xertView.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
@@ -35,7 +35,7 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, totalDuration, segmentLabel, workoutDescription, workoutName } from "./ride/workout.js";
+import { PRESET_WORKOUTS, createWorkout, parseZwo, totalDuration, segmentLabel, workoutDescription, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -440,6 +440,9 @@ const app = {
   xertData: undefined,
   xertSdk: null,
   xertLive: null,
+  /** The workout of the day as an OpenRadlr workout (for the rider's FTP), and whether it's loaded for the next ride. */
+  xertWorkout: null,
+  xertWorkoutLoaded: false,
   /** The address Xert sent the rider back to, until the menu knows the Xert server to finish the login with. */
   xertCallback: null,
   uploadReceipts: new UploadReceipts(),
@@ -1814,6 +1817,7 @@ function endRide() {
   app.finishUpload = null;
   app.xertLive?.dispose();
   app.xertLive = null;
+  app.xertWorkoutLoaded = false;
   // Back in the menu, reload the rider's Xert data: this ride changes today's XSS once Xert has it.
   if (app.xertData) app.xertData = undefined;
   app.ride = null;
@@ -2561,9 +2565,10 @@ function initXert() {
     app.xertData = undefined;
     renderXert();
   });
-  $("xert-use-tp").addEventListener("click", () => {
-    const tp = app.xertData?.signature?.ftp;
-    if (tp) applyFtp(Math.round(tp), "xert");
+  // Load: the workout of the day starts with the next ride (initTraining); Ready, pressed again, unloads it.
+  $("xert-wotd-load").addEventListener("click", () => {
+    app.xertWorkoutLoaded = !app.xertWorkoutLoaded && Boolean(app.xertWorkout);
+    renderXert();
   });
   $("xert-freshness").addEventListener("change", async (event) => {
     try {
@@ -2580,13 +2585,18 @@ function xertMessage(text) {
   $("xert-message").hidden = !text;
 }
 
-/** The rider's signature (for the live model and their FTP) and today's Daily Summary. */
+/**
+ * The rider's Xert data: signature (for the live model and their FTP), account (name and weight), today's Daily
+ * Summary and the workout of the day, resolved for their signature.
+ */
 async function loadXert() {
   const xert = app.xert;
   try {
-    const [info, today] = await Promise.all([xert.trainingInfo(), xert.today().catch(() => null)]);
+    const [info, today, user] = await Promise.all([xert.trainingInfo(), xert.today().catch(() => null), xert.user().catch(() => null)]);
+    const wotd = info.wotd?.workoutId ? await xert.workout(info.wotd.workoutId).catch(() => null) : null;
     if (app.xert !== xert) return;
-    app.xertData = { signature: info.signature, today };
+    app.xertData = { signature: info.signature, today, user: user ?? { weight: info.weight }, wotd };
+    useXertProfile();
     xertMessage(null);
   } catch (error) {
     if (app.xert !== xert) return;
@@ -2594,6 +2604,29 @@ async function loadXert() {
     xertMessage(error.status === 401 ? null : t("xert.loadFailed", { message: error.message }));
   }
   renderXert();
+}
+
+/** OpenRadlr's rider takes Xert's: FTP is always Xert's TP, and the name and weight are the Xert account's. */
+function useXertProfile() {
+  const { signature, user } = app.xertData;
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const ftp = Math.round(clamp(signature.ftp, 50, 600));
+  const extra = {};
+  if (user?.username) extra.name = user.username.slice(0, 24);
+  if (user?.weight > 0) extra.weightKg = Math.round(clamp(user.weight, 30, 200) * 10) / 10;
+  const changed = ftp !== app.profile.ftp || app.profile.ftpSource !== "xert" || Object.entries(extra).some(([key, value]) => app.profile[key] !== value);
+  if (changed) applyFtp(ftp, "xert", extra);
+  $("name").value = app.profile.name;
+  $("weight").value = kgToDisplay(app.profile.weightKg);
+  // The workout of the day, for this FTP
+  const wotd = app.xertData.wotd;
+  try {
+    app.xertWorkout = wotd?.workout?.length ? createWorkout({ name: wotd.name, description: wotd.description ?? "", segments: xertWorkoutSegments(wotd.workout, ftp) }) : null;
+  } catch (error) {
+    app.xertWorkout = null;
+    xertMessage(t("xert.wotdFailed", { message: error.message }));
+  }
+  if (!app.xertWorkout) app.xertWorkoutLoaded = false;
 }
 
 function renderXert() {
@@ -2612,17 +2645,32 @@ function renderXert() {
     loadXert();
   }
   const data = xert.connected ? app.xertData : null;
-  $("xert-connected").hidden = !xert.connected;
   $("xert-logout").hidden = !xert.connected;
   $("xert-connect").hidden = xert.connected;
-  $("xert-signature").textContent = data?.signature ? xertSignatureLine(data.signature) : "…";
-  const today = xertTodayLine(data?.today);
-  $("xert-today").hidden = !today;
-  $("xert-today").textContent = today;
-  $("xert-actions").hidden = !data?.signature;
+  $("xert-signature").hidden = !data?.signature;
+  $("xert-signature").textContent = data?.signature ? xertSignatureLine(data.signature) : "";
+  const user = xertUserLine(data?.user);
+  $("xert-user").hidden = !user;
+  $("xert-user").textContent = user;
   const freshness = Boolean(data?.today?.freshness_feedback_available);
   $("xert-freshness-field").hidden = !freshness;
   if (freshness) $("xert-freshness").value = data.today.freshness_feedback ?? "";
+  renderXertWorkout(data?.wotd);
+}
+
+/** The workout of the day: name, power profile, XSS, and Load (Ready once loaded for the next ride). */
+function renderXertWorkout(wotd) {
+  const workout = wotd ? app.xertWorkout : null;
+  $("xert-wotd").hidden = !workout;
+  if (!workout) return;
+  $("xert-wotd-name").textContent = workout.name;
+  const xss = xertWorkoutXss(wotd);
+  for (const key of ["xss", "xlss", "xhss", "xpss"]) $(`xert-wotd-${key}`).textContent = xss[key];
+  drawWorkoutPreview($("xert-wotd-chart"), workout);
+  const load = $("xert-wotd-load");
+  load.setAttribute("aria-pressed", String(app.xertWorkoutLoaded));
+  load.textContent = t(app.xertWorkoutLoaded ? "xert.ready" : "xert.load");
+  load.dataset.i18n = app.xertWorkoutLoaded ? "xert.ready" : "xert.load";
 }
 
 /** Shows Xert's metrics in this ride's HUD and starts the live model, when the rider is connected. */
@@ -2669,7 +2717,11 @@ function feedXert(power) {
   app.hud.set("xmb-intervals", guide.intervals);
   app.hud.set("xmb-level", guide.level);
   app.hud.set("xmb-time", guide.timeLeft);
-  for (const element of document.querySelectorAll("#ride .xmb-guide")) element.dataset.xmb = guide.kind;
+  for (const element of document.querySelectorAll("#ride .xmb-guide")) {
+    element.dataset.xmb = guide.kind;
+    // A workout running has its own targets: Magic Buckets' guidance steps aside, the buckets stay.
+    element.hidden = Boolean(app.training?.workout);
+  }
 }
 
 /** The XSS buckets: today's target above each, done so far below, filled up to the target. */
@@ -2681,22 +2733,6 @@ function renderXertBuckets(metrics) {
       element.querySelector(".xmb-fill").style.height = `${Math.round(bucket.fraction * 1000) / 10}%`;
       element.classList.toggle("full", bucket.full);
     }
-  }
-}
-
-async function loadXertWorkout() {
-  try {
-    const wotd = await app.xert.workoutOfTheDay();
-    if (!wotd) {
-      $("training-note").textContent = t("xert.wotdNone");
-      return;
-    }
-    const workout = parseZwo(wotd.zwo);
-    app.workouts.push(workout);
-    renderWorkoutOptions(app.workouts.length - 1);
-    $("training-note").textContent = t("training.imported", { name: workout.name });
-  } catch (error) {
-    $("training-note").textContent = t("xert.wotdFailed", { message: error.message });
   }
 }
 
@@ -4008,6 +4044,12 @@ function renderRaceLists(standing) {
 function initTraining({ simulated, setSimPower }) {
   const training = app.training;
   renderWorkoutOptions(0);
+  // Xert's workout of the day, loaded in the Rider panel: the ride starts with it (the training layout).
+  if (app.xertWorkoutLoaded && app.xertWorkout) {
+    if (!app.workouts.includes(app.xertWorkout)) app.workouts.push(app.xertWorkout);
+    renderWorkoutOptions(app.workouts.indexOf(app.xertWorkout));
+    training.startWorkout(app.xertWorkout);
+  }
   $("workout-select").addEventListener("change", () => renderWorkoutDescription());
   new ResizeObserver(renderWorkoutDescription).observe($("workout-preview"));
 
@@ -4031,8 +4073,6 @@ function initTraining({ simulated, setSimPower }) {
   $("workout-skip").addEventListener("click", () => training.skipSegment());
   $("workout-stop").addEventListener("click", () => training.stopWorkout());
   $("workout-import").addEventListener("click", () => $("workout-file").click());
-  $("xert-wotd").hidden = !app.xert?.connected;
-  $("xert-wotd").addEventListener("click", loadXertWorkout);
   $("workout-file").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";

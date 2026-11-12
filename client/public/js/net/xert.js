@@ -88,14 +88,17 @@ export class XertClient {
     return this.#api("/oauth/training/freshness", { method: "POST", body: new URLSearchParams({ value }) });
   }
 
-  /** The workout of the day as .zwo text with its name, or null when there is none. */
-  async workoutOfTheDay() {
-    const info = await this.#api("/oauth/training_info?format=zwo");
-    const download = info.wotd?.url;
-    if (!download) return null;
-    const response = await this.#authorized(download.replace(/^https?:\/\/[^/]+/, this.url));
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return { name: info.wotd.name, zwo: await response.text() };
+  /** The connected account: username, name, weight (kg), avatar (GET oauth/user). */
+  user() {
+    return this.#api("/oauth/user");
+  }
+
+  /**
+   * A workout resolved to watts and seconds for the rider's signature (GET oauth/workout/{path}): name, description,
+   * its sets (`workout`) and its XSS ({xss, xlss, xhss, xpss}). training_info's `wotd.workoutId` is the day's.
+   */
+  workout(path) {
+    return this.#api(`/oauth/workout/${encodeURIComponent(path)}`);
   }
 
   /** Uploads a FIT file; returns the activity's Xert page, or null. */
@@ -162,4 +165,25 @@ export class XertClient {
       return null;
     }
   }
+}
+
+/**
+ * A Xert workout's sets (GET oauth/workout/{path}) as OpenRadlr workout segments: each set's work interval, repeated
+ * interval_count times with its rest, from power_start to power_end (a ramp) or at power, as fractions of `ftp`.
+ * OpenRadlr's workouts go up to 3 × FTP, so harder efforts are capped there.
+ */
+export function workoutSegments(sets, ftp) {
+  const fraction = (watts) => Math.min(3, Math.max(0, (Number(watts) || 0) / ftp));
+  const segments = [];
+  for (const set of sets ?? []) {
+    const label = String(set.name ?? "");
+    const from = fraction(set.power_start ?? set.power);
+    const to = fraction(set.power_end ?? set.power);
+    const kind = /warm/i.test(label) ? "warmup" : /cool/i.test(label) ? "cooldown" : Math.max(from, to) > 1 ? "on" : from !== to ? "ramp" : "steady";
+    for (let i = 0; i < Math.max(1, set.interval_count ?? 1); i += 1) {
+      if (set.duration > 0) segments.push({ durationS: set.duration, from, to, label, kind });
+      if (set.duration_rest > 0) segments.push({ durationS: set.duration_rest, from: fraction(set.power_rest), to: fraction(set.power_rest), label, kind: "off" });
+    }
+  }
+  return segments;
 }

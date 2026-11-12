@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { XertLive, loadXertEngine } from "../public/js/ride/xertLive.js";
-import { buckets, hudValues, magicGuide, signatureLine, todayLine } from "../public/js/view/xertView.js";
+import { buckets, hudValues, magicGuide, signatureLine, userLine, workoutXss } from "../public/js/view/xertView.js";
 
 /** Stands in for the Xert engine: records what it's given. */
 function fakeSdk() {
@@ -65,13 +65,13 @@ test("HUD values are whole numbers, dashes before the first sample", () => {
   assert.deepEqual(hudValues({ mpa: 812.6, xss: 45.2, xssr: 71.5 }), { mpa: "813", xss: "45", xssr: "72" });
 });
 
-test("the signature and today's summary read as one line each", () => {
+test("the signature, the account and a workout's XSS read as one line each", () => {
   assert.equal(signatureLine({ ftp: 279.6, hie: 19.96, pp: 1000.2 }), "TP 280 W · HIE 20 kJ · PP 1,000 W");
   assert.equal(signatureLine(null), "");
-  const summary = { training_status: "Fresh", day: { daily: { xss: 58.4 }, remaining: { xss: 12.6 } } };
-  assert.equal(todayLine(summary), "Today: 13 of 58 XSS to go · Fresh");
-  assert.equal(todayLine({ day: { daily: { xss: 40 }, remaining: { xss: -5 } } }), "Today: 0 of 40 XSS to go");
-  assert.equal(todayLine({ day: null }), "");
+  assert.equal(userLine({ username: "xert4", weight: 62 }), "xert4 · 62 kg");
+  assert.equal(userLine({ username: "xert4" }), "xert4");
+  assert.equal(userLine(null), "");
+  assert.deepEqual(workoutXss({ xss: 61.2, xlss: 54.07, xhss: 5.54, xpss: 1.61 }), { xss: "61", xlss: "54", xhss: "5.5", xpss: "1.6" });
 });
 
 test("the buckets fill with today's XSS, before and during the ride, up to the day's target", () => {

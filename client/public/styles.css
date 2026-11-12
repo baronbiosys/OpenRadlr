@@ -3471,16 +3471,63 @@ body.riding {
   fill: #e4002b;
 }
 
-/* The signature is longer than a Strava name: let it wrap rather than cut it off. */
-#xert-connected {
-  white-space: normal;
+/* The Rider panel's Xert block: connected button, signature, account, workout of the day. */
+.xert-connected .xert-hover,
+.xert-connected:hover .xert-idle,
+.xert-connected:focus-visible .xert-idle {
+  display: none;
 }
 
-.xert-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.xert-connected:hover .xert-hover,
+.xert-connected:focus-visible .xert-hover {
+  display: inline;
+}
+
+.xert-row {
+  margin: 0;
+  font-size: 14px;
+}
+
+.xert-wotd {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, rgb(255 255 255 / 12%));
+  border-radius: 12px;
+}
+
+.xert-wotd .canvas-workout-preview {
+  width: 100%;
+}
+
+.xert-wotd-xss {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xert-wotd-xss .xss-low,
+.xert-wotd-xss .xss-high,
+.xert-wotd-xss .xss-peak {
+  font-weight: 700;
+  margin-left: 6px;
+}
+
+.xss-low {
+  color: #4a90e2;
+}
+
+.xss-high {
+  color: #f5c518;
+}
+
+.xss-peak {
+  color: #e84040;
+}
+
+#xert-wotd-load[aria-pressed="true"] {
+  background: #4ab870;
+  border-color: #4ab870;
+  color: #fff;
 }
 
 .xert-strip {
@@ -3510,6 +3557,11 @@ body.riding {
 .ride[data-layout="cockpit"] .xert-buckets:not([hidden]),
 .ride[data-layout="training"] .xert-buckets:not([hidden]) {
   display: grid;
+}
+
+/* The training layout has its workout buttons (Skip block, intensity, Stop) top right: the buckets go below them. */
+.ride[data-layout="training"] .xert-buckets {
+  top: 136px;
 }
 
 .xmb-row {

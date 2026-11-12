@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { XertClient, base64url, pkcePair } from "../public/js/net/xert.js";
+import { XertClient, base64url, pkcePair, workoutSegments } from "../public/js/net/xert.js";
 
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => body });
 
@@ -114,20 +114,35 @@ test("setFreshness posts the value; server errors carry its message", async () =
   assert.equal(calls[0].body.get("value"), "Tired");
 });
 
-test("the workout of the day is downloaded from this Xert server as .zwo", async () => {
+test("the connected user and a workout resolved for the rider", async () => {
   const { xert, calls } = await connected([
-    reply(200, { success: true, wotd: { name: "Hour of Power", url: "https://app.internal/oauth/workout-download/abc.zwo" } }),
-    reply(200, "<workout_file/>"),
+    reply(200, { success: true, username: "xert4", weight: 62 }),
+    reply(200, { success: true, name: "Life in the Fast Lane", workout: [] }),
   ]);
-  assert.deepEqual(await xert.workoutOfTheDay(), { name: "Hour of Power", zwo: "<workout_file/>" });
-  assert.equal(calls[0].url, "https://xert.example/oauth/training_info?format=zwo");
-  assert.equal(calls[1].url, "https://xert.example/oauth/workout-download/abc.zwo");
-  assert.equal(calls[1].headers.authorization, "Bearer a1");
+  assert.equal((await xert.user()).username, "xert4");
+  assert.equal((await xert.workout("fm/1")).name, "Life in the Fast Lane");
+  assert.equal(calls[0].url, "https://xert.example/oauth/user");
+  assert.equal(calls[1].url, "https://xert.example/oauth/workout/fm%2F1");
 });
 
-test("no workout of the day is null", async () => {
-  const { xert } = await connected([reply(200, { success: true, wotd: { name: "None", type: "None" } })]);
-  assert.equal(await xert.workoutOfTheDay(), null);
+test("a Xert workout's sets become segments: ramps, repeats with rests, capped at 3 × FTP", () => {
+  const sets = [
+    { name: "First Warmup", duration: 480, power: 120, power_start: 90, power_end: 150, interval_count: 1 },
+    { name: "Intervals", duration: 30, power: 300, interval_count: 2, power_rest: 100, duration_rest: 60 },
+    { name: "Sprint", duration: 15, power: 700 },
+    { name: "Cooldown", duration: 300, power: 90 },
+    { name: "Nothing", duration: 0, power: 100 },
+  ];
+  assert.deepEqual(workoutSegments(sets, 200), [
+    { durationS: 480, from: 0.45, to: 0.75, label: "First Warmup", kind: "warmup" },
+    { durationS: 30, from: 1.5, to: 1.5, label: "Intervals", kind: "on" },
+    { durationS: 60, from: 0.5, to: 0.5, label: "Intervals", kind: "off" },
+    { durationS: 30, from: 1.5, to: 1.5, label: "Intervals", kind: "on" },
+    { durationS: 60, from: 0.5, to: 0.5, label: "Intervals", kind: "off" },
+    { durationS: 15, from: 3, to: 3, label: "Sprint", kind: "on" },
+    { durationS: 300, from: 0.45, to: 0.45, label: "Cooldown", kind: "cooldown" },
+  ]);
+  assert.deepEqual(workoutSegments(undefined, 200), []);
 });
 
 test("upload sends the FIT file and returns the activity's page", async () => {
