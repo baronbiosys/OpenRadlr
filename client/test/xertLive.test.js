@@ -107,11 +107,14 @@ test("Magic Buckets starts from what's left of today's targets, and reports afte
 test("the guidance reads like Xert's Magic Buckets screen", () => {
   const magic = { state: "INTERVAL", target: 670.4, intervalPower: 670.4, endurancePower: 313, challengeLevel: 2.14, challengeTarget: 3.5, intervalsDone: 2, intervalsTotal: 61.8, recoveryTimeLeft: 57, timeLeft: 5955 };
   assert.deepEqual(magicGuide(magic), { state: "Interval", kind: "interval", power: "670", intervals: "2/61", level: "2.1 / 3.5", timeLeft: "1:39:15" });
-  // In recovery, the recovery's time; without a target, endurance power.
-  const recovery = magicGuide({ ...magic, state: "RECOVERY", target: 0, recoveryTimeLeft: 71 });
-  assert.deepEqual([recovery.state, recovery.power, recovery.timeLeft], ["Recovery", "313", "1:11"]);
+  // In recovery, the recovery's power and time; outside it, no target means endurance power.
+  const recovery = magicGuide({ ...magic, state: "RECOVERY", target: 181.6, recoveryTimeLeft: 71 });
+  assert.deepEqual([recovery.state, recovery.power, recovery.timeLeft], ["Recovery", "182", "1:11"]);
+  assert.equal(magicGuide({ ...magic, state: "COOLDOWN", target: 0 }).power, "313");
   assert.equal(magicGuide({ ...magic, state: "WARMUP", intervalsTotal: 0.4 }).intervals, "–");
   // An interval at its challenge level targets recovery power: it reads as a recovery.
   assert.equal(magicGuide({ ...magic, target: 85, recoveryPower: 92 }).state, "Recovery");
+  // A recovery with nothing to spend on it targets 0.01 W: a coast.
+  assert.deepEqual([magicGuide({ ...magic, target: 0.01 }).state, magicGuide({ ...magic, target: 0.01 }).power], ["Recovery", "0"]);
   assert.equal(magicGuide(null).power, "–");
 });
