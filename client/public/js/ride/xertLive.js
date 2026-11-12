@@ -15,11 +15,26 @@ export class XertLive {
   constructor(sdk, signature) {
     this.engine = new sdk.RideEngine(signature.pp, signature.ftp, signature.hie);
     this.metrics = null;
+    this.magicOn = false;
+    /** Magic Buckets guidance after the last second (see setTargets), or null. */
+    this.magic = null;
+  }
+
+  /**
+   * Starts Magic Buckets: the XSS still to collect today per bucket ({xlss, xhss, xpss}) and the challenge level to
+   * work at. From then on the engine runs Xert's Magic Buckets each second, and `magic` is its guidance.
+   */
+  setTargets(remaining, challengeLevel = 3) {
+    this.engine?.setTargets(remaining.xlss ?? 0, remaining.xhss ?? 0, remaining.xpss ?? 0, challengeLevel);
+    this.magicOn = true;
   }
 
   /** One recorded sample: `t` in ms, power in W. Returns the ride's metrics so far. */
   push(t, power) {
-    if (this.engine && this.engine.push(t / 1000, Number.isFinite(power) ? power : 0)) this.metrics = this.engine.metrics();
+    if (this.engine && this.engine.push(t / 1000, Number.isFinite(power) ? power : 0)) {
+      this.metrics = this.engine.metrics();
+      if (this.magicOn) this.magic = this.engine.magicBuckets();
+    }
     return this.metrics;
   }
 

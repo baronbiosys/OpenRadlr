@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { XertLive, loadXertEngine } from "../public/js/ride/xertLive.js";
-import { hudValues, signatureLine, todayLine } from "../public/js/view/xertView.js";
+import { buckets, hudValues, magicGuide, signatureLine, todayLine } from "../public/js/view/xertView.js";
 
 /** Stands in for the Xert engine: records what it's given. */
 function fakeSdk() {
@@ -20,6 +20,12 @@ function fakeSdk() {
     }
     metrics() {
       return { mpa: 1000 - this.samples.length, xss: this.samples.length / 10, xssr: 60 };
+    }
+    setTargets(...targets) {
+      this.targets = targets;
+    }
+    magicBuckets() {
+      return { state: "WARMUP", seconds: this.samples.length };
     }
     delete() {
       this.deleted = true;
@@ -66,4 +72,46 @@ test("the signature and today's summary read as one line each", () => {
   assert.equal(todayLine(summary), "Today: 13 of 58 XSS to go · Fresh");
   assert.equal(todayLine({ day: { daily: { xss: 40 }, remaining: { xss: -5 } } }), "Today: 0 of 40 XSS to go");
   assert.equal(todayLine({ day: null }), "");
+});
+
+test("the buckets fill with today's XSS, before and during the ride, up to the day's target", () => {
+  const day = { daily: { xlss: 118, xhss: 16.4, xpss: 5.2 }, completed: { xlss: 20, xhss: 0, xpss: 0 } };
+  assert.deepEqual(buckets(day, null), [
+    { key: "xlss", target: "118", done: "20", fraction: 20 / 118, full: false },
+    { key: "xhss", target: "16.4", done: "0", fraction: 0, full: false },
+    { key: "xpss", target: "5.2", done: "0", fraction: 0, full: false },
+  ]);
+  const [low, high, peak] = buckets(day, { xlss: 5.34, xhss: 17, xpss: 0.06 });
+  assert.equal(low.done, "25.3");
+  assert.deepEqual([high.fraction, high.full], [1, true]);
+  assert.equal(peak.done, "0.1");
+});
+
+test("a bucket without a target stays empty", () => {
+  const [low] = buckets({ daily: { xlss: 0 }, completed: {} }, { xlss: 12 });
+  assert.deepEqual(low, { key: "xlss", target: "–", done: "12", fraction: 0, full: false });
+  assert.equal(buckets(null, null).length, 3);
+});
+
+test("Magic Buckets starts from what's left of today's targets, and reports after each second", () => {
+  const sdk = fakeSdk();
+  const live = new XertLive(sdk, { pp: 1432, ftp: 428, hie: 30.2 });
+  live.push(1000, 200);
+  assert.equal(live.magic, null);
+  live.setTargets({ xlss: 118, xhss: 16.4, xpss: 5.2 });
+  assert.deepEqual(sdk.engines[0].targets, [118, 16.4, 5.2, 3]);
+  live.push(2000, 200);
+  assert.deepEqual(live.magic, { state: "WARMUP", seconds: 2 });
+});
+
+test("the guidance reads like Xert's Magic Buckets screen", () => {
+  const magic = { state: "INTERVAL", target: 670.4, endurancePower: 313, challengeLevel: 2.14, challengeTarget: 3.5, intervalsDone: 2, intervalsTotal: 61.8, recoveryTimeLeft: 57, timeLeft: 5955 };
+  assert.deepEqual(magicGuide(magic), { state: "Interval", kind: "interval", power: "670", intervals: "2/61", level: "2.1 / 3.5", timeLeft: "1:39:15" });
+  // In recovery, the recovery's time; without a target, endurance power.
+  const recovery = magicGuide({ ...magic, state: "RECOVERY", target: 0, recoveryTimeLeft: 71 });
+  assert.deepEqual([recovery.state, recovery.power, recovery.timeLeft], ["Recovery", "313", "1:11"]);
+  assert.equal(magicGuide({ ...magic, state: "WARMUP", intervalsTotal: 0.4 }).intervals, "–");
+  // An interval at its challenge level targets recovery power: it reads as a recovery.
+  assert.equal(magicGuide({ ...magic, target: 85, recoveryPower: 85 }).state, "Recovery");
+  assert.equal(magicGuide(null).power, "–");
 });

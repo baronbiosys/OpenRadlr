@@ -25,7 +25,7 @@ import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { CALLBACK_PARAM as XERT_CALLBACK_PARAM, XertClient } from "./net/xert.js";
 import { XertLive, loadXertEngine } from "./ride/xertLive.js";
-import { FRESHNESS, hudValues as xertHudValues, signatureLine as xertSignatureLine, todayLine as xertTodayLine } from "./view/xertView.js";
+import { FRESHNESS, buckets as xertBuckets, hudValues as xertHudValues, magicGuide as xertMagicGuide, signatureLine as xertSignatureLine, todayLine as xertTodayLine } from "./view/xertView.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
@@ -2628,10 +2628,17 @@ async function startXertLive() {
   const signature = app.xert?.connected ? app.xertData?.signature : null;
   for (const element of document.querySelectorAll("#ride .xert-only")) element.hidden = !signature;
   if (!signature) return;
+  // The buckets need the day's targets: without a Daily Summary there's nothing to fill.
+  for (const element of document.querySelectorAll("#ride .xert-buckets")) element.hidden = !app.xertData?.today?.day;
+  renderXertBuckets(null);
   const ride = app.ride;
   try {
     app.xertSdk ??= await loadXertEngine(app.xert.url);
-    if (app.ride === ride) app.xertLive = new XertLive(app.xertSdk, signature);
+    if (app.ride !== ride) return;
+    app.xertLive = new XertLive(app.xertSdk, signature);
+    // Magic Buckets works towards what's left of today's targets.
+    const remaining = app.xertData?.today?.day?.remaining;
+    if (remaining) app.xertLive.setTargets(remaining);
   } catch (error) {
     notify(t("xert.engineFailed", { message: error.message }));
   }
@@ -2640,10 +2647,31 @@ async function startXertLive() {
 /** One recorded second of power into the live model, and its numbers into the HUD. */
 function feedXert(power) {
   if (!app.xertLive) return;
-  const values = xertHudValues(app.xertLive.push(Date.now(), power));
+  const metrics = app.xertLive.push(Date.now(), power);
+  const values = xertHudValues(metrics);
   app.hud.set("xert-mpa", values.mpa);
   app.hud.set("xert-xss", values.xss);
   app.hud.set("xert-xssr", values.xssr);
+  renderXertBuckets(metrics);
+  const guide = xertMagicGuide(app.xertLive.magic);
+  app.hud.set("xmb-state", guide.state);
+  app.hud.set("xmb-power", guide.power);
+  app.hud.set("xmb-intervals", guide.intervals);
+  app.hud.set("xmb-level", guide.level);
+  app.hud.set("xmb-time", guide.timeLeft);
+  for (const element of document.querySelectorAll("#ride .xmb-guide")) element.dataset.xmb = guide.kind;
+}
+
+/** The XSS buckets: today's target above each, done so far below, filled up to the target. */
+function renderXertBuckets(metrics) {
+  for (const bucket of xertBuckets(app.xertData?.today?.day, metrics)) {
+    for (const element of document.querySelectorAll(`#ride [data-bucket="${bucket.key}"]`)) {
+      element.querySelector(".xmb-target").textContent = bucket.target;
+      element.querySelector(".xmb-done").textContent = bucket.done;
+      element.querySelector(".xmb-fill").style.height = `${Math.round(bucket.fraction * 1000) / 10}%`;
+      element.classList.toggle("full", bucket.full);
+    }
+  }
 }
 
 async function loadXertWorkout() {

@@ -610,6 +610,39 @@
             <button type="button" id="sim-up" aria-label="More power (↑)" data-i18n-attr="aria-label:ride.morePower">+</button>
           </div>
 
+          <!-- Xert's XSS buckets (docs/xert.md): the cockpit and training layouts, while connected to Xert -->
+          <div class="xert-buckets glass xert-only" role="group" aria-label="XSS buckets" data-i18n-attr="aria-label:ride.xert.buckets" hidden>
+            <div class="xmb-guide" data-xmb="start">
+              <span class="xmb-state" data-m="xmb-state" data-i18n="ride.xmb.start">Start</span>
+              <span class="xmb-power"><span data-m="xmb-power">–</span> W</span>
+              <span class="xmb-facts">
+                <span><span class="caption" data-i18n="ride.xmb.intervals">Intervals</span> <span data-m="xmb-intervals">–</span></span>
+                <span><span class="caption" data-i18n="ride.xmb.level">Level</span> <span data-m="xmb-level">–</span></span>
+                <span><span class="caption" data-i18n="ride.xmb.timeLeft">Left</span> <span data-m="xmb-time">–</span></span>
+              </span>
+            </div>
+            <div class="xmb-row">
+            <div class="xmb-bucket xmb-xlss" data-bucket="xlss">
+              <span class="xmb-label" data-i18n="ride.xert.low">Low</span>
+              <span class="xmb-target">–</span>
+              <span class="xmb-track"><span class="xmb-fill"></span><svg class="xmb-check" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" /><path d="M4.5 9.5L8 13L14 7" /></svg></span>
+              <span class="xmb-done">–</span>
+            </div>
+            <div class="xmb-bucket xmb-xhss" data-bucket="xhss">
+              <span class="xmb-label" data-i18n="ride.xert.high">High</span>
+              <span class="xmb-target">–</span>
+              <span class="xmb-track"><span class="xmb-fill"></span><svg class="xmb-check" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" /><path d="M4.5 9.5L8 13L14 7" /></svg></span>
+              <span class="xmb-done">–</span>
+            </div>
+            <div class="xmb-bucket xmb-xpss" data-bucket="xpss">
+              <span class="xmb-label" data-i18n="ride.xert.peak">Peak</span>
+              <span class="xmb-target">–</span>
+              <span class="xmb-track"><span class="xmb-fill"></span><svg class="xmb-check" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" /><path d="M4.5 9.5L8 13L14 7" /></svg></span>
+              <span class="xmb-done">–</span>
+            </div>
+            </div>
+          </div>
+
           <!-- A · Cockpit -->
           <div class="layout layout-cockpit">
             <div class="cluster">

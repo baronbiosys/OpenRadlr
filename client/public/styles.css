@@ -3496,6 +3496,179 @@ body.riding {
   justify-items: center;
 }
 
+/* Xert's XSS buckets, as Xert's remote player draws them: low, high and peak fill from the bottom towards the
+   day's target (above each bar), with what's done below; a full bucket gets a check. */
+.xert-buckets {
+  position: absolute;
+  top: 92px;
+  right: var(--gap);
+  display: none;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.ride[data-layout="cockpit"] .xert-buckets:not([hidden]),
+.ride[data-layout="training"] .xert-buckets:not([hidden]) {
+  display: grid;
+}
+
+.xmb-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+/* Magic Buckets guidance above the buckets: the state, the power to ride and the facts under it. */
+.xmb-guide {
+  --state: var(--hud-muted);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+  font-variant-numeric: tabular-nums;
+}
+
+.xmb-guide[data-xmb="interval"],
+.xmb-guide[data-xmb="ready"] {
+  --state: #e84040;
+}
+
+.xmb-guide[data-xmb="recovery"] {
+  --state: #4ab870;
+}
+
+.xmb-guide[data-xmb="warmup"],
+.xmb-guide[data-xmb="easy"],
+.xmb-guide[data-xmb="cooldown"],
+.xmb-guide[data-xmb="endurance"] {
+  --state: #4a90e2;
+}
+
+.xmb-state {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--state);
+}
+
+.xmb-power {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.xmb-facts {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.xmb-facts .caption {
+  font-size: 11px;
+}
+
+.xmb-bucket {
+  --bucket: #4a90e2;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xmb-xhss {
+  --bucket: #f5c518;
+}
+
+.xmb-xpss {
+  --bucket: #e84040;
+}
+
+.xmb-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bucket);
+}
+
+.xmb-target,
+.xmb-done {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.xmb-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 30px;
+  height: 110px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--bucket) 40%, transparent);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 10%);
+}
+
+.xmb-fill {
+  width: 100%;
+  height: 0;
+  border-radius: 3px;
+  background: var(--bucket);
+  transition: height 0.5s ease;
+}
+
+.xmb-check {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+}
+
+.xmb-check circle {
+  fill: #4ab870;
+}
+
+.xmb-check path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.xmb-bucket.full .xmb-check {
+  animation: xmb-check-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes xmb-check-pop {
+  60% {
+    transform: translate(-50%, -50%) scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmb-fill {
+    transition: none;
+  }
+  .xmb-bucket.full .xmb-check {
+    animation: none;
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+}
+
 /* The Strava line is a device line without a dot: the mark, who you are, one action. */
 .strava-line .device-line > .device-status {
   min-width: 0;
