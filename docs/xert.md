@@ -10,7 +10,13 @@ Xert account in OpenRadlr and gets:
   - freshness feedback, when Xert takes it (not with a training plan forecast);
   - **Use Xert TP as FTP**.
 - **During a ride:** Xert's *Maximal Power Available* (MPA), the ride's XSS so far and the strain rate (XSS/h). They
-  show in the cockpit and training layouts.
+  show in the cockpit and training layouts. Those layouts also show:
+  - **the XSS buckets:** low, high and peak bars that fill towards today's targets with what's done today, this ride
+    included, and get a check once full;
+  - **Xert's Magic Buckets guidance above them:** what to ride now (warm-up, ready, interval, recovery, cool-down),
+    the target power, intervals done of the total, the challenge level against its target, and the time left.
+    Magic Buckets starts from what's left of today's targets; the guidance comes from Xert's engine (`setTargets` and
+    `magicBuckets()`).
 - **Training panel:** **Xert workout of the day** loads the day's workout as a `.zwo`. It then runs like any
   imported workout, in ERG or guided.
 - **Finish screen:** **Upload to Xert** sends the ride's FIT file. Like Strava, it's only offered for rides with real
