@@ -1814,6 +1814,8 @@ function endRide() {
   app.finishUpload = null;
   app.xertLive?.dispose();
   app.xertLive = null;
+  // Back in the menu, reload the rider's Xert data: this ride changes today's XSS once Xert has it.
+  if (app.xertData) app.xertData = undefined;
   app.ride = null;
   closeDrawers();
   app.menuDialog?.dispose();
@@ -2625,13 +2627,21 @@ function renderXert() {
 
 /** Shows Xert's metrics in this ride's HUD and starts the live model, when the rider is connected. */
 async function startXertLive() {
+  const ride = app.ride;
+  // Each ride starts from a fresh signature and today's targets: both change as rides are analysed. If Xert is slow or
+  // fails, the ride goes on with what the menu loaded.
+  if (app.xert?.connected) {
+    const loaded = app.xertData;
+    await Promise.race([loadXert(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    if (!app.xertData?.signature) app.xertData = loaded;
+  }
+  if (app.ride !== ride) return;
   const signature = app.xert?.connected ? app.xertData?.signature : null;
   for (const element of document.querySelectorAll("#ride .xert-only")) element.hidden = !signature;
   if (!signature) return;
   // The buckets need the day's targets: without a Daily Summary there's nothing to fill.
   for (const element of document.querySelectorAll("#ride .xert-buckets")) element.hidden = !app.xertData?.today?.day;
   renderXertBuckets(null);
-  const ride = app.ride;
   try {
     app.xertSdk ??= await loadXertEngine(app.xert.url);
     if (app.ride !== ride) return;
