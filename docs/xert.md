@@ -10,7 +10,7 @@ Xert account in OpenRadlr and gets:
     become the rider's: OpenRadlr's FTP is always Xert's TP, and the name and weight are the account's.
   - **Freshness feedback**, when Xert takes it (not with a training plan forecast).
   - **Xert's workout of the day**, when there is one: its name, power profile and XSS (low, high, peak), resolved
-    for the rider by `GET /oauth/workout/{path}`. **Load** marks it **Ready**, and the next ride starts with it on
+    for the rider by `GET /oauth/v2/workout/{path}`. **Load** marks it **Ready**, and the next ride starts with it on
     the workout screen (ERG, or guided on power-only trainers).
 - **During a ride:** Xert's *Maximal Power Available* (MPA), the ride's XSS so far and the strain rate (XSS/h). They
   show in the cockpit and training layouts. Those layouts also show:
@@ -46,7 +46,8 @@ Content-Security-Policy (`headers.rs`) adds the Xert origin to `script-src` and 
 ## How it works
 
 The browser talks to Xert directly. The OpenRadlr server only tells the client which Xert server to use: it never
-sees the rider's Xert login or tokens.
+sees the rider's Xert login or tokens. The client uses version 2 of Xert's API (`/oauth/v2/`): XSS comes as
+`{total, low, high, peak}`, HIE in kJ, dates in ISO 8601, and errors as `{error, message}` with an HTTP status.
 
 1. **Login** (`net/xert.js`, `XertClient`): OAuth Authorization Code with PKCE.
    - **Connect to Xert** creates a random verifier, keeps it in `sessionStorage` and sends the rider to Xert's
@@ -56,24 +57,26 @@ sees the rider's Xert login or tokens.
      `localStorage` (`openradlr.xert.v1`).
    - An expired token is refreshed once; if that fails the rider is disconnected and can connect again.
      **Disconnect** forgets the tokens.
-2. **Rider data:** the client reads two endpoints when the menu loads.
-   - `GET /oauth/training_info` gives the signature and the workout of the day.
-   - `GET /oauth/user` gives the account (username and weight).
-   - `GET /oauth/training/targets` gives the Daily Summary.
+2. **Rider data:** the client reads three endpoints when the menu loads.
+   - `GET /oauth/v2/training_info` gives the signature and the workout of the day.
+   - `GET /oauth/v2/user` gives the account (username and weight).
+   - `GET /oauth/v2/training/targets` gives the Daily Summary.
    - Each ride start loads them again, so a second ride in the same session doesn't use stale numbers.
    - `view/xertView.js` turns them into text.
 3. **Live metrics** (`ride/xertLive.js`):
    - At the start of a ride the client imports the engine from `{OPENRADLR_XERT_URL}/sdk/v0/xert-sdk.js` and starts a
      `RideEngine` from the signature.
    - Every second the ride recorder keeps a sample, its power goes to the engine (`feedXert` in `main.js`), and the
-     HUD shows `mpa`, `xss` and `xssr`.
+     HUD shows `mpa`, `xss.total` and `xssr`. The buckets add the engine's `xss.low`, `.high` and `.peak` to what
+     the Daily Summary says is done today, and Magic Buckets starts from its `remaining`.
    - The engine follows Xert's analysis of the whole ride, so the numbers match what Xert shows after the upload.
-4. **Workout of the day:** `training_info`'s `wotd.workoutId` is fetched with `GET /oauth/workout/{path}`, which
+4. **Workout of the day:** `training_info`'s `wotd.workout_id` (no `wotd` means none today) is fetched with
+   `GET /oauth/v2/workout/{path}`, which
    resolves it to watts and seconds for the rider. `workoutSegments` (`net/xert.js`) turns its sets into OpenRadlr
    segments: ramps, repeats with their rests, as fractions of FTP, capped at 3 × FTP like any workout. Xert doesn't
    export every workout as `.zwo`, so the `.zwo` download isn't used.
-5. **Upload:** the finished ride's `recorder.toFit()` goes to `POST /oauth/upload`. The answer links to the activity
-   on Xert.
+5. **Upload:** the finished ride's `recorder.toFit()` goes to `POST /oauth/v2/upload`. The answer
+   (`{activity: {path, url, status}}`) links to the activity on Xert.
 
 ### Why none of Xert's code is in this repository
 

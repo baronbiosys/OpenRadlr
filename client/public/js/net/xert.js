@@ -1,7 +1,8 @@
 /**
  * "Connect to Xert" (docs/xert.md): logs the rider in to a Xert server with OAuth and PKCE, straight from the
  * browser (Xert registers this server as a public client, so there is no secret), and calls the few Xert
- * endpoints the integration uses. Tokens stay in this browser's storage. fetch, storage and crypto are injected
+ * endpoints the integration uses, in version 2 of Xert's API (/oauth/v2/: XSS as {total, low, high, peak}, HIE in kJ,
+ * errors as {error, message}). Tokens stay in this browser's storage. fetch, storage and crypto are injected
  * for tests.
  */
 
@@ -72,51 +73,49 @@ export class XertClient {
     this.storage.removeItem(TOKENS_KEY);
   }
 
-  /** Signature ({ltp, ftp, hie (kJ), pp}), weight, status and today's targets (GET oauth/training_info). */
+  /** Signature ({ltp, ftp, hie (kJ), pp}), weight, status, today's targets and the workout of the day (GET oauth/v2/training_info). */
   trainingInfo() {
-    return this.#api("/oauth/training_info");
+    return this.#api("/oauth/v2/training_info");
   }
 
-  /** Today's Daily Summary: targets, completed and remaining XSS, freshness (GET oauth/training/targets). */
+  /** Today's Daily Summary: targets, completed and remaining XSS, freshness (GET oauth/v2/training/targets). */
   async today() {
-    const summary = await this.#api("/oauth/training/targets");
+    const summary = await this.#api("/oauth/v2/training/targets");
     return { ...summary, day: summary.days?.find((day) => day.today) ?? summary.days?.at(-1) ?? null };
   }
 
   /** Sets ("Very fresh", "Fresh", "Tired", "Very tired") or clears ("") today's freshness feedback. */
   setFreshness(value) {
-    return this.#api("/oauth/training/freshness", { method: "POST", body: new URLSearchParams({ value }) });
+    return this.#api("/oauth/v2/training/freshness", { method: "POST", body: new URLSearchParams({ value }) });
   }
 
-  /** The connected account: username, name, weight (kg), avatar (GET oauth/user). */
+  /** The connected account: username, name, weight (kg), avatar (GET oauth/v2/user). */
   user() {
-    return this.#api("/oauth/user");
+    return this.#api("/oauth/v2/user");
   }
 
   /**
-   * A workout resolved to watts and seconds for the rider's signature (GET oauth/workout/{path}): name, description,
-   * its sets (`workout`) and its XSS ({xss, xlss, xhss, xpss}). training_info's `wotd.workoutId` is the day's.
+   * A workout resolved to watts and seconds for the rider's signature (GET oauth/v2/workout/{path}): name, description,
+   * its sets (`workout`) and its XSS (`xss`: {total, low, high, peak}). training_info's `wotd.workout_id` is the day's.
    */
   workout(path) {
-    return this.#api(`/oauth/workout/${encodeURIComponent(path)}`);
+    return this.#api(`/oauth/v2/workout/${encodeURIComponent(path)}`);
   }
 
-  /** Uploads a FIT file; returns the activity's Xert page, or null. */
+  /** Uploads a FIT file; returns the activity's Xert page, or null. A file Xert can't take is an error from #api. */
   async upload(fitBytes, name) {
     const form = new FormData();
     form.append("file", new Blob([fitBytes], { type: "application/vnd.ant.fit" }), `${name}.fit`);
     form.append("name", name);
-    const body = await this.#api("/oauth/upload", { method: "POST", body: form });
-    const file = body.json?.files?.[0];
-    if (!file || file.error || file.status === "Error") throw new Error(file?.error ?? "upload_failed");
-    return file.url ?? null;
+    const body = await this.#api("/oauth/v2/upload", { method: "POST", body: form });
+    return body.activity?.url ?? null;
   }
 
   async #api(path, init = {}) {
     const response = await this.#authorized(`${this.url}${path}`, init);
     const body = await response.json().catch(() => ({}));
-    if (!response.ok || body.success === false) {
-      throw Object.assign(new Error(body.message ?? body.error_description ?? `HTTP ${response.status}`), { status: response.status });
+    if (!response.ok) {
+      throw Object.assign(new Error(body.message ?? body.error ?? `HTTP ${response.status}`), { status: response.status, code: body.error });
     }
     return body;
   }

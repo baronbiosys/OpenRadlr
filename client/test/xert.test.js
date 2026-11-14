@@ -81,7 +81,7 @@ test("API calls carry the token and refresh it once on 401", async () => {
   const { xert, calls } = await connected([
     reply(401, { error: "invalid_token" }),
     reply(200, { access_token: "a2", refresh_token: "r2", expires_in: 3600 }),
-    reply(200, { success: true, signature: { ftp: 280, hie: 20, pp: 1000 } }),
+    reply(200, { signature: { ftp: 280, hie: 20, pp: 1000 } }),
   ]);
   const info = await xert.trainingInfo();
   assert.equal(info.signature.ftp, 280);
@@ -89,6 +89,7 @@ test("API calls carry the token and refresh it once on 401", async () => {
   assert.equal(calls[1].body.get("grant_type"), "refresh_token");
   assert.equal(calls[1].body.get("refresh_token"), "r1");
   assert.equal(calls[2].headers.authorization, "Bearer a2");
+  assert.equal(calls[2].url, "https://xert.example/oauth/v2/training_info");
 });
 
 test("an expired token is refreshed before the call; a failed refresh disconnects", async () => {
@@ -101,28 +102,30 @@ test("an expired token is refreshed before the call; a failed refresh disconnect
 });
 
 test("today is the day marked today in the Daily Summary", async () => {
-  const { xert } = await connected([reply(200, { success: true, training_status: "Fresh", days: [{ date: "2026-11-11", today: false }, { date: "2026-11-12", today: true, remaining: { xss: 30 } }] })]);
+  const { xert, calls } = await connected([reply(200, { training_status: "Fresh", days: [{ date: "2026-11-11", today: false }, { date: "2026-11-12", today: true, remaining: { total: 30, low: 25, high: 4, peak: 1 } }] })]);
   const summary = await xert.today();
   assert.equal(summary.day.date, "2026-11-12");
   assert.equal(summary.training_status, "Fresh");
+  assert.equal(calls[0].url, "https://xert.example/oauth/v2/training/targets");
 });
 
-test("setFreshness posts the value; server errors carry its message", async () => {
-  const { xert, calls } = await connected([reply(422, { success: false, message: "Freshness feedback isn't used with a training plan forecast." })]);
-  await assert.rejects(xert.setFreshness("Tired"), /training plan forecast/);
+test("setFreshness posts the value; server errors carry its message and code", async () => {
+  const { xert, calls } = await connected([reply(422, { error: "invalid_request", message: "Freshness feedback isn't used with a training plan forecast." })]);
+  await assert.rejects(xert.setFreshness("Tired"), (error) => /training plan forecast/.test(error.message) && error.code === "invalid_request" && error.status === 422);
+  assert.equal(calls[0].url, "https://xert.example/oauth/v2/training/freshness");
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].body.get("value"), "Tired");
 });
 
 test("the connected user and a workout resolved for the rider", async () => {
   const { xert, calls } = await connected([
-    reply(200, { success: true, username: "xert4", weight: 62 }),
-    reply(200, { success: true, name: "Life in the Fast Lane", workout: [] }),
+    reply(200, { username: "xert4", weight: 62 }),
+    reply(200, { name: "Life in the Fast Lane", workout: [] }),
   ]);
   assert.equal((await xert.user()).username, "xert4");
   assert.equal((await xert.workout("fm/1")).name, "Life in the Fast Lane");
-  assert.equal(calls[0].url, "https://xert.example/oauth/user");
-  assert.equal(calls[1].url, "https://xert.example/oauth/workout/fm%2F1");
+  assert.equal(calls[0].url, "https://xert.example/oauth/v2/user");
+  assert.equal(calls[1].url, "https://xert.example/oauth/v2/workout/fm%2F1");
 });
 
 test("a Xert workout's sets become segments: ramps, repeats with rests, capped at 3 × FTP", () => {
@@ -147,14 +150,14 @@ test("a Xert workout's sets become segments: ramps, repeats with rests, capped a
 
 test("upload sends the FIT file and returns the activity's page", async () => {
   const { xert, calls } = await connected([
-    reply(200, { success: true, json: { files: [{ name: "ride.fit", id: "p1", url: "https://xert.example/activities/p1" }] } }),
-    reply(200, { success: true, json: { files: [{ name: "ride.fit", error: "Error uploading file" }] } }),
+    reply(200, { activity: { path: "p1", url: "https://xert.example/activities/p1", status: "processing" } }),
+    reply(422, { error: "invalid_file", message: "The file couldn't be read as an activity." }),
   ]);
   assert.equal(await xert.upload(new Uint8Array([1, 2, 3]), "OpenRadlr · Rolling Hills"), "https://xert.example/activities/p1");
-  assert.equal(calls[0].url, "https://xert.example/oauth/upload");
+  assert.equal(calls[0].url, "https://xert.example/oauth/v2/upload");
   assert.equal(calls[0].body.get("name"), "OpenRadlr · Rolling Hills");
   assert.equal(calls[0].body.get("file").size, 3);
-  await assert.rejects(xert.upload(new Uint8Array([1]), "x"), /Error uploading file/);
+  await assert.rejects(xert.upload(new Uint8Array([1]), "x"), /couldn't be read as an activity/);
 });
 
 test("calls without a login fail with 401 and send nothing", async () => {

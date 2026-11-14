@@ -20,7 +20,7 @@ function fakeSdk() {
       return true;
     }
     metrics() {
-      return { mpa: 1000 - this.samples.length, xss: this.samples.length / 10, xssr: 60 };
+      return { mpa: 1000 - this.samples.length, xss: { total: this.samples.length / 10, low: this.samples.length / 10, high: 0, peak: 0 }, xssr: 60 };
     }
     setTargets(...targets) {
       this.targets = targets;
@@ -63,7 +63,7 @@ test("a ride starts from the signature and is fed seconds and watts", () => {
 
 test("HUD values are whole numbers, dashes before the first sample", () => {
   assert.deepEqual(hudValues(null), { mpa: "–", xss: "–", xssr: "–" });
-  assert.deepEqual(hudValues({ mpa: 812.6, xss: 45.2, xssr: 71.5 }), { mpa: "813", xss: "45", xssr: "72" });
+  assert.deepEqual(hudValues({ mpa: 812.6, xss: { total: 45.2, low: 40, high: 5, peak: 0.2 }, xssr: 71.5 }), { mpa: "813", xss: "45", xssr: "72" });
 });
 
 test("the signature, the account and a workout's XSS read as one line each", () => {
@@ -72,25 +72,25 @@ test("the signature, the account and a workout's XSS read as one line each", () 
   assert.equal(userLine({ username: "xert4", weight: 62 }), "xert4 · 62 kg");
   assert.equal(userLine({ username: "xert4" }), "xert4");
   assert.equal(userLine(null), "");
-  assert.deepEqual(workoutXss({ xss: 61.2, xlss: 54.07, xhss: 5.54, xpss: 1.61 }), { xss: "61", xlss: "54", xhss: "5.5", xpss: "1.6" });
+  assert.deepEqual(workoutXss({ xss: { total: 61.2, low: 54.07, high: 5.54, peak: 1.61 } }), { total: "61", low: "54", high: "5.5", peak: "1.6" });
 });
 
 test("the buckets fill with today's XSS, before and during the ride, up to the day's target", () => {
-  const day = { daily: { xlss: 118, xhss: 16.4, xpss: 5.2 }, completed: { xlss: 20, xhss: 0, xpss: 0 } };
+  const day = { daily: { low: 118, high: 16.4, peak: 5.2 }, completed: { low: 20, high: 0, peak: 0 } };
   assert.deepEqual(buckets(day, null), [
-    { key: "xlss", target: "118", done: "20", fraction: 20 / 118, full: false },
-    { key: "xhss", target: "16.4", done: "0", fraction: 0, full: false },
-    { key: "xpss", target: "5.2", done: "0", fraction: 0, full: false },
+    { key: "low", target: "118", done: "20", fraction: 20 / 118, full: false },
+    { key: "high", target: "16.4", done: "0", fraction: 0, full: false },
+    { key: "peak", target: "5.2", done: "0", fraction: 0, full: false },
   ]);
-  const [low, high, peak] = buckets(day, { xlss: 5.34, xhss: 17, xpss: 0.06 });
+  const [low, high, peak] = buckets(day, { xss: { total: 22.4, low: 5.34, high: 17, peak: 0.06 } });
   assert.equal(low.done, "25.3");
   assert.deepEqual([high.fraction, high.full], [1, true]);
   assert.equal(peak.done, "0.1");
 });
 
 test("a bucket without a target stays empty", () => {
-  const [low] = buckets({ daily: { xlss: 0 }, completed: {} }, { xlss: 12 });
-  assert.deepEqual(low, { key: "xlss", target: "–", done: "12", fraction: 0, full: false });
+  const [low] = buckets({ daily: { low: 0 }, completed: {} }, { xss: { total: 12, low: 12, high: 0, peak: 0 } });
+  assert.deepEqual(low, { key: "low", target: "–", done: "12", fraction: 0, full: false });
   assert.equal(buckets(null, null).length, 3);
 });
 
@@ -99,7 +99,7 @@ test("Magic Buckets starts from what's left of today's targets, and reports afte
   const live = new XertLive(sdk, { pp: 1432, ftp: 428, hie: 30.2 });
   live.push(1000, 200);
   assert.equal(live.magic, null);
-  live.setTargets({ xlss: 118, xhss: 16.4, xpss: 5.2 });
+  live.setTargets({ low: 118, high: 16.4, peak: 5.2 });
   assert.deepEqual(sdk.engines[0].targets, [118, 16.4, 5.2, 3]);
   live.push(2000, 200);
   assert.deepEqual(live.magic, { state: "WARMUP", seconds: 2 });

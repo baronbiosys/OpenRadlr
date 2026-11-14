@@ -25,10 +25,10 @@ export function userLine(user) {
   return user.weight > 0 ? `${user.username} · ${formatNumber(kgToDisplay(user.weight))} ${weightUnit()}` : user.username;
 }
 
-/** A workout's XSS and its low, high and peak parts, as Xert shows them: whole low, tenths for high and peak. */
+/** A workout's XSS ({total, low, high, peak}) as Xert shows it: whole total and low, tenths for high and peak. */
 export function workoutXss(workout) {
-  const value = (key) => Math.max(0, Number(workout?.[key]) || 0);
-  return { xss: round(value("xss")), xlss: round(value("xlss")), xhss: tenths(value("xhss")), xpss: tenths(value("xpss")) };
+  const value = (key) => Math.max(0, Number(workout?.xss?.[key]) || 0);
+  return { total: round(value("total")), low: round(value("low")), high: tenths(value("high")), peak: tenths(value("peak")) };
 }
 
 const tenths = (value) => formatNumber(Math.round(value * 10) / 10);
@@ -39,9 +39,9 @@ const tenths = (value) => formatNumber(Math.round(value * 10) / 10);
  * `day` is the Daily Summary's day, `metrics` the engine's (null before the first sample).
  */
 export function buckets(day, metrics) {
-  return ["xlss", "xhss", "xpss"].map((key) => {
+  return ["low", "high", "peak"].map((key) => {
     const target = Math.max(0, day?.daily?.[key] ?? 0);
-    const done = Math.max(0, day?.completed?.[key] ?? 0) + Math.max(0, metrics?.[key] ?? 0);
+    const done = Math.max(0, day?.completed?.[key] ?? 0) + Math.max(0, metrics?.xss?.[key] ?? 0);
     return {
       key,
       target: target > 0 ? tenths(target) : "–",
@@ -55,7 +55,7 @@ export function buckets(day, metrics) {
 /** HUD values from the engine's metrics; dashes until the first sample. */
 export function hudValues(metrics) {
   if (!metrics) return { mpa: "–", xss: "–", xssr: "–" };
-  return { mpa: round(metrics.mpa), xss: round(metrics.xss), xssr: round(metrics.xssr) };
+  return { mpa: round(metrics.mpa), xss: round(metrics.xss.total), xssr: round(metrics.xssr) };
 }
 
 /** The label of each Magic Buckets state the engine reports. */

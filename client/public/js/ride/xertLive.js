@@ -21,11 +21,11 @@ export class XertLive {
   }
 
   /**
-   * Starts Magic Buckets: the XSS still to collect today per bucket ({xlss, xhss, xpss}) and the challenge level to
+   * Starts Magic Buckets: the XSS still to collect today per bucket (the Daily Summary's `remaining`: {low, high, peak}) and the challenge level to
    * work at. From then on the engine runs Xert's Magic Buckets each second, and `magic` is its guidance.
    */
   setTargets(remaining, challengeLevel = 3) {
-    this.engine?.setTargets(remaining.xlss ?? 0, remaining.xhss ?? 0, remaining.xpss ?? 0, challengeLevel);
+    this.engine?.setTargets(remaining.low ?? 0, remaining.high ?? 0, remaining.peak ?? 0, challengeLevel);
     this.magicOn = true;
   }
 

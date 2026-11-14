@@ -285,7 +285,7 @@
                   <span class="caption" data-i18n="xert.wotdTitle">Workout of the day</span>
                   <strong id="xert-wotd-name"></strong>
                   <canvas id="xert-wotd-chart" class="canvas-workout-preview" aria-label="Power profile of the workout of the day" data-i18n-attr="aria-label:xert.wotdChart"></canvas>
-                  <span class="xert-wotd-xss"><span data-i18n="xert.xss">XSS</span> <strong id="xert-wotd-xss">–</strong> <span class="xss-low" id="xert-wotd-xlss">–</span> <span class="xss-high" id="xert-wotd-xhss">–</span> <span class="xss-peak" id="xert-wotd-xpss">–</span></span>
+                  <span class="xert-wotd-xss"><span data-i18n="xert.xss">XSS</span> <strong id="xert-wotd-total">–</strong> <span class="xss-low" id="xert-wotd-low">–</span> <span class="xss-high" id="xert-wotd-high">–</span> <span class="xss-peak" id="xert-wotd-peak">–</span></span>
                   <button type="button" id="xert-wotd-load" class="small" aria-pressed="false" data-i18n="xert.load">Load</button>
                 </div>
                 <p id="xert-message" class="warning" hidden></p>
@@ -651,19 +651,19 @@
               </span>
             </div>
             <div class="xmb-row">
-            <div class="xmb-bucket xmb-xlss" data-bucket="xlss">
+            <div class="xmb-bucket xmb-low" data-bucket="low">
               <span class="xmb-label" data-i18n="ride.xert.low">Low</span>
               <span class="xmb-target">–</span>
               <span class="xmb-track"><span class="xmb-fill"></span><svg class="xmb-check" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" /><path d="M4.5 9.5L8 13L14 7" /></svg></span>
               <span class="xmb-done">–</span>
             </div>
-            <div class="xmb-bucket xmb-xhss" data-bucket="xhss">
+            <div class="xmb-bucket xmb-high" data-bucket="high">
               <span class="xmb-label" data-i18n="ride.xert.high">High</span>
               <span class="xmb-target">–</span>
               <span class="xmb-track"><span class="xmb-fill"></span><svg class="xmb-check" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" /><path d="M4.5 9.5L8 13L14 7" /></svg></span>
               <span class="xmb-done">–</span>
             </div>
-            <div class="xmb-bucket xmb-xpss" data-bucket="xpss">
+            <div class="xmb-bucket xmb-peak" data-bucket="peak">
               <span class="xmb-label" data-i18n="ride.xert.peak">Peak</span>
               <span class="xmb-target">–</span>
               <span class="xmb-track"><span class="xmb-fill"></span><svg class="xmb-check" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" /><path d="M4.5 9.5L8 13L14 7" /></svg></span>

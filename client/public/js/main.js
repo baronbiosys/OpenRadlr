@@ -2597,7 +2597,7 @@ async function loadXert() {
   const xert = app.xert;
   try {
     const [info, today, user] = await Promise.all([xert.trainingInfo(), xert.today().catch(() => null), xert.user().catch(() => null)]);
-    const wotd = info.wotd?.workoutId ? await xert.workout(info.wotd.workoutId).catch(() => null) : null;
+    const wotd = info.wotd?.workout_id ? await xert.workout(info.wotd.workout_id).catch(() => null) : null;
     if (app.xert !== xert) return;
     app.xertData = { signature: info.signature, today, user: user ?? { weight: info.weight }, wotd };
     useXertProfile();
@@ -2677,7 +2677,7 @@ function renderXertWorkout(wotd) {
   if (!workout) return;
   $("xert-wotd-name").textContent = workout.name;
   const xss = xertWorkoutXss(wotd);
-  for (const key of ["xss", "xlss", "xhss", "xpss"]) $(`xert-wotd-${key}`).textContent = xss[key];
+  for (const key of ["total", "low", "high", "peak"]) $(`xert-wotd-${key}`).textContent = xss[key];
   drawWorkoutPreview($("xert-wotd-chart"), workout);
   const load = $("xert-wotd-load");
   load.setAttribute("aria-pressed", String(app.xertWorkoutLoaded));
