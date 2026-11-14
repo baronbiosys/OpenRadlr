@@ -9,6 +9,8 @@
 const TOKENS_KEY = "openradlr.xert.v1";
 /** OpenRadlr is for cycling: Xert answers for the rider's cycling profile, whatever profile they use on Xert's site. */
 export const SPORT = "Cycling"; // i18n-ok: an API value, not shown
+/** What OpenRadlr asks Xert for (Xert's OAuth scopes): the rider's profile, targets, freshness, workouts and uploads. */
+export const SCOPES = "profile training:read training:write workouts:read activities:write"; // i18n-ok: API values
 const LOGIN_KEY = "openradlr.xert.login";
 /** The query parameter Xert sends the rider back with, so the menu knows the code is Xert's. */
 export const CALLBACK_PARAM = "xert";
@@ -52,6 +54,7 @@ export class XertClient {
       state,
       code_challenge: challenge,
       code_challenge_method: "S256",
+      scope: SCOPES,
     });
     return `${this.url}/oauth/authorize?${query}`;
   }

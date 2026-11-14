@@ -53,7 +53,8 @@ and targets; one without a cycling profile gets Xert's `profile_not_found` messa
 
 1. **Login** (`net/xert.js`, `XertClient`): OAuth Authorization Code with PKCE.
    - **Connect to Xert** creates a random verifier, keeps it in `sessionStorage` and sends the rider to Xert's
-     `/oauth/authorize` with its S256 challenge.
+     `/oauth/authorize` with its S256 challenge and the scopes it needs (`profile training:read training:write
+     workouts:read activities:write`), which Xert's consent screen lists. Xert asks for a subscription or trial.
    - Xert sends the rider back to `/?xert=callback&code=…&state=…`.
    - The client checks the state, trades the code and verifier for tokens at `/oauth/token`, and keeps them in
      `localStorage` (`openradlr.xert.v1`).
