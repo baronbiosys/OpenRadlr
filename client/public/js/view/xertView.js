@@ -52,10 +52,23 @@ export function buckets(day, metrics) {
   });
 }
 
-/** HUD values from the engine's metrics; dashes until the first sample. */
+/**
+ * HUD values from the engine's metrics, whole numbers (XEP and relative power in W, carbs and fat in g; the captions
+ * say so). Dashes until the first sample, and for relative power until there's a grade.
+ */
 export function hudValues(metrics) {
-  if (!metrics) return { mpa: "–", xss: "–", xssr: "–" };
-  return { mpa: round(metrics.mpa), xss: round(metrics.xss.total), xssr: round(metrics.xssr) };
+  if (!metrics) return { mpa: "–", xss: "–", xssr: "–", xep: "–", difficulty: "–", relativePower: "–", carbs: "–", fat: "–" };
+  const rp = metrics.relativePower;
+  return {
+    mpa: round(metrics.mpa),
+    xss: round(metrics.xss.total),
+    xssr: round(metrics.xssr),
+    xep: round(metrics.xep ?? 0),
+    difficulty: round(metrics.difficulty ?? 0),
+    relativePower: Number.isFinite(rp) ? round(rp) : "–",
+    carbs: round(metrics.carbs ?? 0),
+    fat: round(metrics.fat ?? 0),
+  };
 }
 
 /** The label of each Magic Buckets state the engine reports. */
@@ -71,28 +84,32 @@ const MAGIC_STATES = {
   ENDURANCE: "ride.xmb.endurance", // i18n-ok: engine state
 };
 
+/** The label of each timer the engine reports (as Xert's Garmin app shows them). */
+const MAGIC_TIMERS = {
+  ELAPSED: "ride.xmb.timer.elapsed", // i18n-ok: engine label
+  "XSS LEFT": "ride.xmb.timer.xssLeft", // i18n-ok: engine label
+  "TIME LEFT": "ride.xmb.timer.timeLeft", // i18n-ok: engine label
+  "INT TIME": "ride.xmb.timer.intTime", // i18n-ok: engine label
+  "REC DUR": "ride.xmb.timer.recDur", // i18n-ok: engine label
+};
+
 /**
- * Magic Buckets guidance for the HUD, from the engine's magicBuckets(): the state, the power to ride (endurance power
- * while the engine has no other target), intervals done of the total, the challenge level against the level intervals
- * work up to, and the time left (in recovery: the recovery's). Dashes before the first second.
+ * Magic Buckets guidance for the HUD, from the engine's magicBuckets(), as Xert's Garmin app shows it: the state, the
+ * power to ride, the intervals still to do at their planned length ("12 @ 27 s"), the challenge level and the level the
+ * recovery goes back to, and the engine's timer with its label (the warm-up's is XSS, the others time). The engine
+ * decides the state: an interval ends only after 5 seconds in a row below 95% of TP. Dashes before the first second.
  */
 export function magicGuide(magic) {
-  if (!magic) return { state: t("ride.xmb.start"), kind: "start", power: "–", intervals: "–", level: "–", timeLeft: "–" };
-  // An interval that reached its challenge level stays INTERVAL in the engine, with recovery power as its target (the
-  // engine then recalculates recoveryPower, so compare with the interval's power) and the recovery's time set: the
-  // rider sees what to do now. In an interval's first second the target is still the previous state's, without one.
-  const state = magic.state === "INTERVAL" && magic.target < magic.intervalPower && magic.recoveryTimeLeft > 0 ? "RECOVERY" : magic.state;
-  const recovering = state === "RECOVERY";
-  // The engine targets 0.01 W for "no power": a recovery with no low XSS to spare is a coast (0 W); elsewhere it
-  // means the engine has no target yet (the first second of a cool-down), so endurance power.
-  const power = magic.target > 1 ? magic.target : recovering ? 0 : magic.endurancePower;
+  if (!magic) return { state: t("ride.xmb.start"), kind: "start", power: "–", intervals: "–", level: "–", timerLabel: t("ride.xmb.timer.elapsed"), timer: "–" };
+  const xssTimer = magic.timerLabel === "XSS LEFT"; // i18n-ok: engine label
   return {
-    state: t(MAGIC_STATES[state] ?? "ride.xmb.start"),
-    kind: state.toLowerCase(),
-    power: power > 0 || recovering ? round(power) : "–",
-    intervals: magic.intervalsTotal >= 1 ? `${magic.intervalsDone}/${Math.max(magic.intervalsDone, Math.floor(magic.intervalsTotal))}` : "–",
-    level: `${tenths(magic.challengeLevel)} / ${tenths(magic.challengeTarget)}`,
-    timeLeft: formatDuration(recovering ? magic.recoveryTimeLeft : magic.timeLeft),
+    state: t(MAGIC_STATES[magic.state] ?? "ride.xmb.start"),
+    kind: magic.state.toLowerCase(),
+    power: magic.target >= 1 ? round(magic.target) : "–",
+    intervals: magic.intervalsLeft >= 1 ? `${magic.intervalsLeft} @ ${round(magic.intervalDuration)} s` : "–",
+    level: magic.recoverTo > 0 ? `${tenths(magic.challengeLevel)} → ${round(magic.recoverTo)}` : tenths(magic.challengeLevel),
+    timerLabel: t(MAGIC_TIMERS[magic.timerLabel] ?? "ride.xmb.timer.timeLeft"),
+    timer: xssTimer ? tenths(magic.timerValue) : formatDuration(magic.timerValue),
   };
 }
 

@@ -13,13 +13,19 @@ Xert account in OpenRadlr and gets:
     for the rider by `GET /oauth/v2/workout/{path}`. **Load** marks it **Ready**, and the next ride starts with it on
     the workout screen (ERG, or guided on power-only trainers).
 - **During a ride:** Xert's *Maximal Power Available* (MPA), the ride's XSS so far and the strain rate (XSS/h). They
-  show in the cockpit and training layouts. Those layouts also show:
+  show in the cockpit and training layouts. The cockpit's Xert strip also shows the ride's difficulty, XEP (W),
+  relative power (W) and the carbohydrate and fat burned so far (g). Relative power is what a 75 kg rider would need
+  for the same 5-second power on the road's grade, which OpenRadlr gives the engine each second with the rider's
+  weight (not the speed, so it matches Xert's analysis of the uploaded ride); it's a dash in the spin studio, which
+  has no grade. The cockpit and training layouts also show:
   - **the XSS buckets:** low, high and peak bars that fill towards today's targets with what's done today, this ride
     included, and get a check once full;
-  - **Xert's Magic Buckets guidance above them:** what to ride now (warm-up, ready, interval, recovery, cool-down),
-    the target power, intervals done of the total, the challenge level against its target, and the time left.
-    Magic Buckets starts from what's left of today's targets; the guidance comes from Xert's engine (`setTargets` and
-    `magicBuckets()`).
+  - **Xert's Magic Buckets guidance above them,** as Xert's Garmin app shows it: what to ride now (warm-up, ready,
+    interval, recovery, easy, cool-down), the target power, the intervals still to do at their planned length
+    ("12 @ 27 s"), the challenge level and the level the recovery goes back to, and a timer (the warm-up's XSS left,
+    the interval's time, the recovery's time left, or the workout's time left). Xert's engine works it all out
+    (`setDay`, `setLtp`, `magicBuckets()`) from today's targets, what was done earlier today and the rider's LTP. An
+    interval starts when 4 of the last 7 seconds are above TP and ends after 5 seconds in a row below 95% of TP.
 - **Finish screen:** **Upload to Xert** sends the ride's FIT file. Like Strava, it's only offered for rides with real
   power.
 

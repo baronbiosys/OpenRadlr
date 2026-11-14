@@ -14,19 +14,25 @@ function fakeSdk() {
       this.deleted = false;
       engines.push(this);
     }
-    push(t, watts) {
+    push(t, watts, ...terrain) {
       if (this.samples.length && t <= this.samples.at(-1)[0]) return false;
-      this.samples.push([t, watts]);
+      this.samples.push([t, watts, ...terrain]);
       return true;
+    }
+    setWeight(kg) {
+      this.weight = kg;
     }
     metrics() {
       return { mpa: 1000 - this.samples.length, xss: { total: this.samples.length / 10, low: this.samples.length / 10, high: 0, peak: 0 }, xssr: 60 };
     }
-    setTargets(...targets) {
-      this.targets = targets;
+    setDay(...day) {
+      this.day = day;
+    }
+    setLtp(watts) {
+      this.ltp = watts;
     }
     magicBuckets() {
-      return { state: "WARMUP", seconds: this.samples.length };
+      return { state: this.magicState ?? "WARMUP", seconds: this.samples.length };
     }
     delete() {
       this.deleted = true;
@@ -62,8 +68,24 @@ test("a ride starts from the signature and is fed seconds and watts", () => {
 });
 
 test("HUD values are whole numbers, dashes before the first sample", () => {
-  assert.deepEqual(hudValues(null), { mpa: "–", xss: "–", xssr: "–" });
-  assert.deepEqual(hudValues({ mpa: 812.6, xss: { total: 45.2, low: 40, high: 5, peak: 0.2 }, xssr: 71.5 }), { mpa: "813", xss: "45", xssr: "72" });
+  const dash = { mpa: "–", xss: "–", xssr: "–", xep: "–", difficulty: "–", relativePower: "–", carbs: "–", fat: "–" };
+  assert.deepEqual(hudValues(null), dash);
+  const metrics = { mpa: 812.6, xss: { total: 45.2, low: 40, high: 5, peak: 0.2 }, xssr: 71.5, xep: 241.4, difficulty: 63.6, relativePower: 230.5, carbs: 52.2, fat: 11.8 };
+  assert.deepEqual(hudValues(metrics), { mpa: "813", xss: "45", xssr: "72", xep: "241", difficulty: "64", relativePower: "231", carbs: "52", fat: "12" });
+  // Relative power needs a grade: a dash until the engine has one.
+  assert.equal(hudValues({ ...metrics, relativePower: null }).relativePower, "–");
+});
+
+test("the rider's weight and the road's grade go to the engine, for relative power", () => {
+  const sdk = fakeSdk();
+  const live = new XertLive(sdk, { pp: 1000, ftp: 280, hie: 20 }, 83);
+  assert.equal(sdk.engines[0].weight, 83);
+  live.push(1000, 250, 4.5);
+  // Without a grade (the spin studio), power only.
+  live.push(2000, 250, undefined);
+  // The grade only: no speed, so relative power is what Xert's analysis of the upload gives.
+  assert.deepEqual(sdk.engines[0].samples, [[1, 250, 4.5, null], [2, 250]]);
+  assert.equal(new XertLive(sdk, { pp: 1000, ftp: 280, hie: 20 }).engine.weight, undefined);
 });
 
 test("the signature, the account and a workout's XSS read as one line each", () => {
@@ -94,32 +116,29 @@ test("a bucket without a target stays empty", () => {
   assert.equal(buckets(null, null).length, 3);
 });
 
-test("Magic Buckets starts from what's left of today's targets, and reports after each second", () => {
+test("Magic Buckets starts from today's targets and what's done, with the rider's LTP, and reports after each second", () => {
   const sdk = fakeSdk();
-  const live = new XertLive(sdk, { pp: 1432, ftp: 428, hie: 30.2 });
+  const live = new XertLive(sdk, { pp: 1432, ftp: 428, hie: 30.2, ltp: 340 });
+  assert.equal(sdk.engines[0].ltp, 340);
   live.push(1000, 200);
   assert.equal(live.magic, null);
-  live.setTargets({ low: 118, high: 16.4, peak: 5.2 });
-  assert.deepEqual(sdk.engines[0].targets, [118, 16.4, 5.2, 3]);
+  live.setDay({ daily: { low: 118, high: 16.4, peak: 5.2 }, completed: { low: 20, high: 1.5, peak: 0 } });
+  assert.deepEqual(sdk.engines[0].day, [118, 16.4, 5.2, 20, 1.5, 0]);
   live.push(2000, 200);
   assert.deepEqual(live.magic, { state: "WARMUP", seconds: 2 });
 });
 
-test("the guidance reads like Xert's Magic Buckets screen", () => {
-  const magic = { state: "INTERVAL", target: 670.4, intervalPower: 670.4, endurancePower: 313, challengeLevel: 2.14, challengeTarget: 3.5, intervalsDone: 2, intervalsTotal: 61.8, recoveryTimeLeft: 57, timeLeft: 5955 };
-  assert.deepEqual(magicGuide(magic), { state: "Interval", kind: "interval", power: "670", intervals: "2/61", level: "2.1 / 3.5", timeLeft: "1:39:15" });
-  // In recovery, the recovery's power and time; outside it, no target means endurance power.
-  const recovery = magicGuide({ ...magic, state: "RECOVERY", target: 181.6, recoveryTimeLeft: 71 });
-  assert.deepEqual([recovery.state, recovery.power, recovery.timeLeft], ["Recovery", "182", "1:11"]);
-  assert.equal(magicGuide({ ...magic, state: "COOLDOWN", target: 0 }).power, "313");
-  assert.equal(magicGuide({ ...magic, state: "WARMUP", intervalsTotal: 0.4 }).intervals, "–");
-  // An interval at its challenge level targets recovery power: it reads as a recovery.
-  assert.equal(magicGuide({ ...magic, target: 85, recoveryPower: 92 }).state, "Recovery");
-  // An interval's first second still has the previous state's target, and no recovery time: still an interval.
-  assert.equal(magicGuide({ ...magic, target: 133, recoveryTimeLeft: 0 }).state, "Interval");
-  // A recovery with nothing to spend on it targets 0.01 W: a coast.
-  assert.deepEqual([magicGuide({ ...magic, target: 0.01 }).state, magicGuide({ ...magic, target: 0.01 }).power], ["Recovery", "0"]);
-  assert.equal(magicGuide(null).power, "–");
+test("the guidance reads like Xert's Garmin Magic Buckets screen", () => {
+  const magic = { state: "INTERVAL", target: 670.4, intervalPower: 670.4, endurancePower: 313, challengeLevel: 2.14, recoverTo: 1, intervalsDone: 2, intervalsLeft: 12, intervalDuration: 27.4, timerValue: 19, timerLabel: "INT TIME" };
+  assert.deepEqual(magicGuide(magic), { state: "Interval", kind: "interval", power: "670", intervals: "12 @ 27 s", level: "2.1 → 1", timerLabel: "Interval", timer: "0:19" });
+  // The engine's state as it is: its interval target holds until it says RECOVERY.
+  const recovery = magicGuide({ ...magic, state: "RECOVERY", target: 181.6, timerValue: 71, timerLabel: "REC DUR" });
+  assert.deepEqual([recovery.state, recovery.power, recovery.timerLabel, recovery.timer], ["Recovery", "182", "Recovery left", "1:11"]);
+  // The warm-up's timer is the XSS left, not a time.
+  const warmup = magicGuide({ ...magic, state: "WARMUP", target: 313, recoverTo: 0, intervalsLeft: 0, timerValue: 6.24, timerLabel: "XSS LEFT" });
+  assert.deepEqual([warmup.intervals, warmup.level, warmup.timerLabel, warmup.timer], ["–", "2.1", "XSS left", "6.2"]);
+  assert.equal(magicGuide({ ...magic, state: "READY", timerValue: 5955, timerLabel: "TIME LEFT" }).timer, "1:39:15");
+  assert.deepEqual([magicGuide(null).power, magicGuide(null).timerLabel], ["–", "Elapsed"]);
 });
 
 test("the MPA gauge: full when fresh, the engine's energy left, purple above MPA", () => {

@@ -3580,15 +3580,18 @@ body.riding {
   color: #fff;
 }
 
+/* On the left, above the road-ahead chart (74px high, 28px from the bottom), in two columns so it stays clear of
+   the power cluster in the middle. */
 .xert-strip {
   position: absolute;
-  right: var(--gap);
-  bottom: 28px;
-  display: flex;
+  left: var(--gap);
+  bottom: 112px;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
 }
 
 .xert-strip > div {
-  padding: 8px 16px;
+  padding: 4px 8px;
   display: grid;
   justify-items: center;
 }

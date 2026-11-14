@@ -2706,35 +2706,41 @@ async function startXertLive() {
   try {
     app.xertSdk ??= await loadXertEngine(await app.xert.engineUrl());
     if (app.ride !== ride) return;
-    app.xertLive = new XertLive(app.xertSdk, signature);
+    app.xertLive = new XertLive(app.xertSdk, signature, app.profile.weightKg);
     app.xertBreakthrough = new BreakthroughWatch(5);
-    // Magic Buckets works towards what's left of today's targets.
-    const remaining = app.xertData?.today?.day?.remaining;
-    if (remaining) app.xertLive.setTargets(remaining);
+    // Magic Buckets works from today's targets and what was done earlier today, as Xert's Garmin app does.
+    const day = app.xertData?.today?.day;
+    if (day?.daily) app.xertLive.setDay(day);
   } catch (error) {
     notify(t("xert.engineFailed", { message: error.message }));
   }
 }
 
-/** One recorded second of power into the live model, and its numbers into the HUD. */
-function feedXert(power) {
+/** One recorded second of power (and the road's grade in %, when riding a road) into the live model, and its numbers into the HUD. */
+function feedXert(power, gradePercent) {
   if (!app.xertLive) return;
   // The second and watts the ride file gets (fitFile.js rounds both), so the live numbers are what Xert calculates
   // from the upload.
   const sample = app.recorder.samples.at(-1);
-  const metrics = app.xertLive.push(Math.round(sample.t / 1000) * 1000, Math.round(sample.power || 0));
+  const metrics = app.xertLive.push(Math.round(sample.t / 1000) * 1000, Math.round(sample.power || 0), gradePercent);
   const values = xertHudValues(metrics);
   renderXertMpa(metrics, power);
   if (metrics && app.xertBreakthrough?.push(power, metrics.mpa)) showBreakthrough();
   app.hud.set("xert-xss", values.xss);
   app.hud.set("xert-xssr", values.xssr);
+  app.hud.set("xert-difficulty", values.difficulty);
+  app.hud.set("xert-xep", values.xep);
+  app.hud.set("xert-rp", values.relativePower);
+  app.hud.set("xert-carbs", values.carbs);
+  app.hud.set("xert-fat", values.fat);
   renderXertBuckets(metrics);
   const guide = xertMagicGuide(app.xertLive.magic);
   app.hud.set("xmb-state", guide.state);
   app.hud.set("xmb-power", guide.power);
   app.hud.set("xmb-intervals", guide.intervals);
   app.hud.set("xmb-level", guide.level);
-  app.hud.set("xmb-time", guide.timeLeft);
+  app.hud.set("xmb-time", guide.timer);
+  app.hud.set("xmb-time-label", guide.timerLabel);
   for (const element of document.querySelectorAll("#ride .xmb-guide")) {
     element.dataset.xmb = guide.kind;
     // A workout running has its own targets: Magic Buckets' guidance steps aside, the buckets stay.
@@ -4825,7 +4831,7 @@ function frame() {
   });
   if (kept) {
     updateSplits();
-    feedXert(power);
+    feedXert(power, me ? app.route.gradeAt(me.distance) : undefined);
   }
   if (me && !app.finished) checkMilestones(me, time);
 
