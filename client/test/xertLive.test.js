@@ -35,16 +35,16 @@ function fakeSdk() {
   return { RideEngine, engines };
 }
 
-test("the engine is loaded from the Xert server's SDK address", async () => {
+test("the engine is loaded from the signed address Xert gives", async () => {
   const imported = [];
-  const sdk = await loadXertEngine("https://xert.example", {
+  const sdk = await loadXertEngine("https://xert.example/sdk/v0/xert-sdk.js?expires=1&signature=abc", {
     importModule: async (src) => {
       imported.push(src);
       return { default: async () => "sdk" };
     },
   });
   assert.equal(sdk, "sdk");
-  assert.deepEqual(imported, ["https://xert.example/sdk/v0/xert-sdk.js"]);
+  assert.deepEqual(imported, ["https://xert.example/sdk/v0/xert-sdk.js?expires=1&signature=abc"]);
 });
 
 test("a ride starts from the signature and is fed seconds and watts", () => {

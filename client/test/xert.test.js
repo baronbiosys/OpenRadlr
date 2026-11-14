@@ -162,6 +162,13 @@ test("upload sends the FIT file and returns the activity's page", async () => {
   await assert.rejects(xert.upload(new Uint8Array([1]), "x"), /couldn't be read as an activity/);
 });
 
+test("the engine's address comes from Xert, signed, with the token", async () => {
+  const { xert, calls } = await connected([reply(200, { url: "https://xert.example/sdk/v0/xert-sdk.js?expires=1&signature=abc", version: "v0" })]);
+  assert.equal(await xert.engineUrl(), "https://xert.example/sdk/v0/xert-sdk.js?expires=1&signature=abc");
+  assert.equal(calls[0].url, "https://xert.example/oauth/v2/sdk");
+  assert.equal(calls[0].headers.authorization, "Bearer a1");
+});
+
 test("calls without a login fail with 401 and send nothing", async () => {
   const { xert, calls } = client([]);
   await assert.rejects(xert.trainingInfo(), (error) => error.status === 401);

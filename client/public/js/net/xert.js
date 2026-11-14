@@ -107,6 +107,11 @@ export class XertClient {
     return this.#api(`/oauth/v2/workout/${encodeURIComponent(path)}?sport=${SPORT}`);
   }
 
+  /** Where to import Xert's engine from: a signed URL that works for a few minutes (GET oauth/v2/sdk). */
+  async engineUrl() {
+    return (await this.#api("/oauth/v2/sdk")).url;
+  }
+
   /** Uploads a FIT file; returns the activity's Xert page, or null. A file Xert can't take is an error from #api. */
   async upload(fitBytes, name) {
     const form = new FormData();

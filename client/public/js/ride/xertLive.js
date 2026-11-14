@@ -5,8 +5,9 @@
  */
 
 /** Loads the engine from the Xert server. `importModule` is injected for tests. */
-export async function loadXertEngine(url, { importModule = (src) => import(src) } = {}) {
-  const module = await importModule(`${url}/sdk/v0/xert-sdk.js`);
+/** Imports Xert's engine from `engineUrl`, the signed URL XertClient.engineUrl() gets (Xert serves it only to connected apps). */
+export async function loadXertEngine(engineUrl, { importModule = (src) => import(src) } = {}) {
+  const module = await importModule(engineUrl);
   return module.default({ print() {}, printErr() {} });
 }
 

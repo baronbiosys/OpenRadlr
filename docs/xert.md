@@ -67,8 +67,9 @@ and targets; one without a cycling profile gets Xert's `profile_not_found` messa
    - Each ride start loads them again, so a second ride in the same session doesn't use stale numbers.
    - `view/xertView.js` turns them into text.
 3. **Live metrics** (`ride/xertLive.js`):
-   - At the start of a ride the client imports the engine from `{OPENRADLR_XERT_URL}/sdk/v0/xert-sdk.js` and starts a
-     `RideEngine` from the signature.
+   - At the start of a ride the client asks Xert for the engine's address (`GET /oauth/v2/sdk`, with the token: Xert
+     serves the engine only to connected apps, on a signed address that works for a few minutes), imports it, and starts
+     a `RideEngine` from the signature.
    - Every second the ride recorder keeps a sample, its power goes to the engine (`feedXert` in `main.js`), and the
      HUD shows `mpa`, `xss.total` and `xssr`. The buckets add the engine's `xss.low`, `.high` and `.peak` to what
      the Daily Summary says is done today, and Magic Buckets starts from its `remaining`.

@@ -2704,7 +2704,7 @@ async function startXertLive() {
   renderXertBuckets(null);
   renderXertMpa(null, 0);
   try {
-    app.xertSdk ??= await loadXertEngine(app.xert.url);
+    app.xertSdk ??= await loadXertEngine(await app.xert.engineUrl());
     if (app.ride !== ride) return;
     app.xertLive = new XertLive(app.xertSdk, signature);
     app.xertBreakthrough = new BreakthroughWatch(5);
