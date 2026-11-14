@@ -7,6 +7,8 @@
  */
 
 const TOKENS_KEY = "openradlr.xert.v1";
+/** OpenRadlr is for cycling: Xert answers for the rider's cycling profile, whatever profile they use on Xert's site. */
+export const SPORT = "Cycling"; // i18n-ok: an API value, not shown
 const LOGIN_KEY = "openradlr.xert.login";
 /** The query parameter Xert sends the rider back with, so the menu knows the code is Xert's. */
 export const CALLBACK_PARAM = "xert";
@@ -75,18 +77,18 @@ export class XertClient {
 
   /** Signature ({ltp, ftp, hie (kJ), pp}), weight, status, today's targets and the workout of the day (GET oauth/v2/training_info). */
   trainingInfo() {
-    return this.#api("/oauth/v2/training_info");
+    return this.#api(`/oauth/v2/training_info?sport=${SPORT}`);
   }
 
   /** Today's Daily Summary: targets, completed and remaining XSS, freshness (GET oauth/v2/training/targets). */
   async today() {
-    const summary = await this.#api("/oauth/v2/training/targets");
+    const summary = await this.#api(`/oauth/v2/training/targets?sport=${SPORT}`);
     return { ...summary, day: summary.days?.find((day) => day.today) ?? summary.days?.at(-1) ?? null };
   }
 
   /** Sets ("Very fresh", "Fresh", "Tired", "Very tired") or clears ("") today's freshness feedback. */
   setFreshness(value) {
-    return this.#api("/oauth/v2/training/freshness", { method: "POST", body: new URLSearchParams({ value }) });
+    return this.#api("/oauth/v2/training/freshness", { method: "POST", body: new URLSearchParams({ value, sport: SPORT }) });
   }
 
   /** The connected account: username, name, weight (kg), avatar (GET oauth/v2/user). */
@@ -99,7 +101,7 @@ export class XertClient {
    * its sets (`workout`) and its XSS (`xss`: {total, low, high, peak}). training_info's `wotd.workout_id` is the day's.
    */
   workout(path) {
-    return this.#api(`/oauth/v2/workout/${encodeURIComponent(path)}`);
+    return this.#api(`/oauth/v2/workout/${encodeURIComponent(path)}?sport=${SPORT}`);
   }
 
   /** Uploads a FIT file; returns the activity's Xert page, or null. A file Xert can't take is an error from #api. */

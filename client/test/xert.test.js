@@ -89,7 +89,7 @@ test("API calls carry the token and refresh it once on 401", async () => {
   assert.equal(calls[1].body.get("grant_type"), "refresh_token");
   assert.equal(calls[1].body.get("refresh_token"), "r1");
   assert.equal(calls[2].headers.authorization, "Bearer a2");
-  assert.equal(calls[2].url, "https://xert.example/oauth/v2/training_info");
+  assert.equal(calls[2].url, "https://xert.example/oauth/v2/training_info?sport=Cycling");
 });
 
 test("an expired token is refreshed before the call; a failed refresh disconnects", async () => {
@@ -106,7 +106,7 @@ test("today is the day marked today in the Daily Summary", async () => {
   const summary = await xert.today();
   assert.equal(summary.day.date, "2026-11-12");
   assert.equal(summary.training_status, "Fresh");
-  assert.equal(calls[0].url, "https://xert.example/oauth/v2/training/targets");
+  assert.equal(calls[0].url, "https://xert.example/oauth/v2/training/targets?sport=Cycling");
 });
 
 test("setFreshness posts the value; server errors carry its message and code", async () => {
@@ -115,6 +115,7 @@ test("setFreshness posts the value; server errors carry its message and code", a
   assert.equal(calls[0].url, "https://xert.example/oauth/v2/training/freshness");
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].body.get("value"), "Tired");
+  assert.equal(calls[0].body.get("sport"), "Cycling");
 });
 
 test("the connected user and a workout resolved for the rider", async () => {
@@ -125,7 +126,7 @@ test("the connected user and a workout resolved for the rider", async () => {
   assert.equal((await xert.user()).username, "xert4");
   assert.equal((await xert.workout("fm/1")).name, "Life in the Fast Lane");
   assert.equal(calls[0].url, "https://xert.example/oauth/v2/user");
-  assert.equal(calls[1].url, "https://xert.example/oauth/v2/workout/fm%2F1");
+  assert.equal(calls[1].url, "https://xert.example/oauth/v2/workout/fm%2F1?sport=Cycling");
 });
 
 test("a Xert workout's sets become segments: ramps, repeats with rests, capped at 3 × FTP", () => {

@@ -48,6 +48,8 @@ Content-Security-Policy (`headers.rs`) adds the Xert origin to `script-src` and 
 The browser talks to Xert directly. The OpenRadlr server only tells the client which Xert server to use: it never
 sees the rider's Xert login or tokens. The client uses version 2 of Xert's API (`/oauth/v2/`): XSS comes as
 `{total, low, high, peak}`, HIE in kJ, dates in ISO 8601, and errors as `{error, message}` with an HTTP status.
+It asks for the rider's cycling profile (`sport=Cycling`), so a rider who runs on Xert still gets their cycling signature
+and targets; one without a cycling profile gets Xert's `profile_not_found` message.
 
 1. **Login** (`net/xert.js`, `XertClient`): OAuth Authorization Code with PKCE.
    - **Connect to Xert** creates a random verifier, keeps it in `sessionStorage` and sends the rider to Xert's
