@@ -37,6 +37,7 @@
     <link rel="modulepreload" href="js/net/strava.js" />
     <link rel="modulepreload" href="js/net/stravaUpload.js" />
     <link rel="modulepreload" href="js/net/xert.js" />
+    <link rel="modulepreload" href="js/net/xertLiveData.js" />
     <link rel="modulepreload" href="js/profile/level.js" />
     <link rel="modulepreload" href="js/profile/profileStore.js" />
     <link rel="modulepreload" href="js/ride/afkPrompt.js" />
@@ -322,6 +323,10 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" /><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10" /></svg>
                   <strong data-i18n="start.simulator">Simulator</strong><span data-i18n="start.justTryIt">Just try it</span>
                 </button>
+                <button type="button" id="use-xert-live" class="mode-card" data-mode="xert" role="radio" aria-checked="false" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M10 9l2 3 2-3M12 12v4" /></svg>
+                  <strong data-i18n="start.xertApp">Xert app</strong><span data-i18n="start.xertAppHint">Live from your phone</span>
+                </button>
               </div>
               <p id="ride-mode-reason" class="field-hint trainer-only" hidden></p>
 
@@ -357,6 +362,10 @@
               </div>
               <div class="mode-panel trainer-only" data-for="paddles" hidden>
                 <p id="paddle-note" class="field-hint" data-i18n="start.rideWithYourThumbs">Ride with your thumbs: tap the left and right paddles in turn, like pedal strokes. A steady rhythm keeps you rolling, sprinting drains your energy. Paddle rides stay in OpenRadlr: no Strava upload and no ride files.</p>
+              </div>
+              <div class="mode-panel trainer-only" data-for="xert" hidden>
+                <p class="field-hint" data-i18n="start.xertLiveNote">Start a ride in the Xert app on your phone: its power, cadence and heart rate drive your rider here, and the road's gradient is set on the trainer the Xert app controls.</p>
+                <p id="xert-live-status" class="field-hint" aria-live="polite"></p>
               </div>
               <div class="mode-panel trainer-only" data-for="sim" hidden>
                 <p class="field-hint" data-i18n="start.setPower">Set your power with ↑/↓ (or on-screen buttons). For trying OpenRadlr out: no Strava upload.</p>

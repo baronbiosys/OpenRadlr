@@ -24,6 +24,7 @@ import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { CALLBACK_PARAM as XERT_CALLBACK_PARAM, XertClient, workoutSegments as xertWorkoutSegments } from "./net/xert.js";
+import { XertLiveTrainer } from "./net/xertLiveData.js";
 import { BreakthroughWatch, XertLive, loadXertEngine } from "./ride/xertLive.js";
 import { confettiPieces } from "./view/confetti.js";
 import { FRESHNESS, buckets as xertBuckets, hudValues as xertHudValues, magicGuide as xertMagicGuide, mpaGauge as xertMpaGauge, signatureLine as xertSignatureLine, userLine as xertUserLine, workoutXss as xertWorkoutXss } from "./view/xertView.js";
@@ -1213,6 +1214,8 @@ function connected(kind, device) {
 const CHOOSER_NAMES = () => ({ trainer: t("setup.chooser.trainer"), hr: t("setup.chooser.hr"), controller: t("setup.chooser.controller") });
 
 /** The real trainer on the line (paddles and the simulator aren't Bluetooth devices). */
+// The server knows trainer, sim, paddle and workout riders: the Xert app is a real trainer driven from the phone.
+const serverDeviceKind = (trainer) => (deviceKind(trainer) === "xert" ? "trainer" : deviceKind(trainer));
 const lineTrainer = () => (app.trainer && deviceKind(app.trainer) === "trainer" ? app.trainer : null);
 
 /** Remembered devices of `kind` that aren't connected, by name. */
@@ -1285,7 +1288,7 @@ function renderDeviceLines() {
 function renderRideModes() {
   const picked = pickRoute(routesOf(app.info), app.routeId);
   const bluetooth = isBluetoothAvailable();
-  const modes = rideModes({ info: app.info, picked });
+  const modes = rideModes({ info: app.info, picked, xert: Boolean(app.xert?.connected) });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
   for (const card of document.querySelectorAll(".mode-card")) {
     const entry = modes.find((m) => m.id === card.dataset.mode);
@@ -1309,11 +1312,46 @@ function applyRideMode(mode) {
   const kind = app.trainer ? deviceKind(app.trainer) : null;
   if (mode === "paddles" && kind !== "paddle") useTrainer(new PaddleTrainer({ ftp: Number($("ftp").value) }));
   else if (mode === "sim" && kind !== "sim") useTrainer(new SimulatedTrainer());
+  else if (mode === "xert" && kind !== "xert") startXertLiveSource();
   else if (mode === "trainer" && (kind === "paddle" || kind === "sim")) {
     dropTrainer();
     initKnownDevices(["trainer"]);
   } else return;
   renderDeviceLines();
+}
+
+/** The rider's Xert app as the power source (Xert Live Data, net/xertLiveData.js); the road's gradient goes back to it. */
+function startXertLiveSource() {
+  const status = $("xert-live-status");
+  const text = {
+    connecting: () => t("setup.xertLive.connecting"),
+    waiting: () => t("setup.xertLive.waiting"),
+    relay: () => t("setup.xertLive.relay"),
+    closed: () => t("setup.xertLive.closed"),
+    connectFirst: () => t("setup.xertLive.connectFirst"),
+    reconnect: () => t("setup.xertLive.reconnect"),
+    disabled: () => t("setup.xertLive.disabled"),
+  };
+  const show = (state) => {
+    if (status) status.textContent = text[state]?.() ?? "";
+  };
+  if (!app.xert?.connected) {
+    show("connectFirst");
+    return;
+  }
+  const source = new XertLiveTrainer({ xert: app.xert });
+  source.label = t("setup.mode.xert");
+  useTrainer(source);
+  show("connecting");
+  source.on("state", show);
+  source.on("trainer", (trainer) => console.info("[xert live] trainer", trainer));
+  source.on("error", (error) => console.warn("[xert live]", error.code, error.message));
+  source.connect().catch((error) => {
+    show(error.status === 403 ? "reconnect" : error.code === "live_disabled" ? "disabled" : "closed");
+    console.warn("[xert live]", error);
+  });
+  // For testing from the console: xertLive.stats, xertLive.state, xertLive.trainer
+  globalThis.xertLive = source;
 }
 
 /** No trainer: the smart trainer card waits for one. */
@@ -1711,7 +1749,7 @@ async function joinRide(restored = null) {
     vehicleCode,
     routeId: route?.id,
     level: levelOf(app.profile),
-    device: deviceKind(app.trainer),
+    device: serverDeviceKind(app.trainer),
     // Continuing an autosaved ride: the same rider if the server still holds them, else where it stopped.
     resumeToken: restored?.snapshot.resumeToken,
     resume: restored && route?.kind !== "studio" ? restored.snapshot.resumePoint : null,
@@ -3279,7 +3317,7 @@ async function rejoin(lost) {
       routeId: app.route.id,
       level: levelOf(app.profile),
       // A workout rider is flagged again by its join, also when the server forgot it.
-      device: app.workout ? "workout" : deviceKind(app.trainer),
+      device: app.workout ? "workout" : serverDeviceKind(app.trainer),
       resumeToken: lost.resumeToken,
       resume: app.studio || app.workout ? null : app.lastOnRoute,
     });

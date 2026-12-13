@@ -10,6 +10,7 @@ const modeText = () => ({
   trainer: { label: t("setup.mode.trainer"), hint: t("setup.mode.trainerHint") },
   paddles: { label: t("setup.mode.paddles"), hint: t("setup.mode.paddlesHint") },
   sim: { label: t("setup.mode.sim"), hint: t("setup.mode.simHint") },
+  xert: { label: t("setup.mode.xert"), hint: t("setup.mode.xertHint") },
 });
 
 /**
@@ -17,12 +18,14 @@ const modeText = () => ({
  * the studio, unavailable with the reason, so the choice doesn't vanish from under the rider.
  * @returns {{id: string, label: string, hint: string, available: boolean, reason: string}[]}
  */
-export function rideModes({ info, picked }) {
+export function rideModes({ info, picked, xert = false }) {
   const ids = ["trainer"];
+  // Xert Live Data: the rider's Xert app is the power source (net/xertLiveData.js)
+  if (xert) ids.push("xert");
   if (info?.paddle_mode !== false) ids.push("paddles");
   if (info?.simulated_trainer !== false) ids.push("sim");
   return ids.map((id) => {
-    const unavailable = id === "paddles" && picked?.kind === "studio";
+    const unavailable = (id === "paddles" || id === "xert") && picked?.kind === "studio";
     return { id, ...modeText()[id], available: !unavailable, reason: unavailable ? t("setup.studioNeedsTrainer") : "" };
   });
 }

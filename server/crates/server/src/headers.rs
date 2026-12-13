@@ -38,6 +38,10 @@ pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option
     if let Some(xert) = xert {
         script.extend(["'wasm-unsafe-eval'", xert.url.as_str()]);
         connect.push(xert.url.clone());
+        // Xert Live Data: the rider's Xert app streams through a websocket on the Xert server's host.
+        if let Some(host) = origin_of(&xert.url).and_then(|origin| origin.strip_prefix("https://")) {
+            connect.push(format!("wss://{host}"));
+        }
     }
     // The Xert logo on the Connect button comes from the Xert server too.
     let img = match xert {
@@ -139,7 +143,7 @@ mod tests {
         );
         assert_eq!(
             directive(&csp, "connect-src"),
-            "connect-src 'self' https://xert.example"
+            "connect-src 'self' https://xert.example wss://xert.example"
         );
         assert_eq!(
             directive(&csp, "img-src"),

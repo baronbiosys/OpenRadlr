@@ -507,6 +507,7 @@ export class PaddleTrainer extends Emitter {
 
 /** What a ride's power comes from: a real trainer, the simulated trainer or phone paddles. */
 export function deviceKind(trainer) {
+  if (trainer?.kind === "xert") return "xert";
   if (trainer instanceof PaddleTrainer) return "paddle";
   if (trainer instanceof SimulatedTrainer) return "sim";
   return "trainer";

@@ -10,7 +10,7 @@ const TOKENS_KEY = "openradlr.xert.v1";
 /** OpenRadlr is for cycling: Xert answers for the rider's cycling profile, whatever profile they use on Xert's site. */
 export const SPORT = "Cycling"; // i18n-ok: an API value, not shown
 /** What OpenRadlr asks Xert for (Xert's OAuth scopes): the rider's profile, targets, freshness, workouts and uploads. */
-export const SCOPES = "profile training:read training:write workouts:read activities:write"; // i18n-ok: API values
+export const SCOPES = "profile training:read training:write workouts:read activities:write live:read live:location live:control"; // i18n-ok: API values
 const LOGIN_KEY = "openradlr.xert.login";
 /** The query parameter Xert sends the rider back with, so the menu knows the code is Xert's. */
 export const CALLBACK_PARAM = "xert";
@@ -110,6 +110,16 @@ export class XertClient {
   /** Where to import Xert's engine from: a signed URL that works for a few minutes (GET oauth/v2/sdk). */
   async engineUrl() {
     return (await this.#api("/oauth/v2/sdk")).url;
+  }
+
+  /** Live Data settings for this rider: the channel, the websocket server and the source's member id (GET oauth/v2/live). */
+  liveSettings() {
+    return this.#api("/oauth/v2/live");
+  }
+
+  /** Signs a Live Data channel subscription for this websocket (POST oauth/v2/live/auth): {auth, channel_data}. */
+  liveAuth(socketId, channelName) {
+    return this.#api("/oauth/v2/live/auth", { method: "POST", body: new URLSearchParams({ socket_id: socketId, channel_name: channelName }) });
   }
 
   /** Uploads a FIT file; returns the activity's Xert page, or null. A file Xert can't take is an error from #api. */

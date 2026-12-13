@@ -54,7 +54,7 @@ test("login sends the rider to Xert with an S256 challenge and comes back with t
   assert.equal(url.searchParams.get("client_id"), "openradlr");
   assert.equal(url.searchParams.get("redirect_uri"), REDIRECT);
   assert.equal(url.searchParams.get("code_challenge_method"), "S256");
-  assert.equal(url.searchParams.get("scope"), "profile training:read training:write workouts:read activities:write");
+  assert.equal(url.searchParams.get("scope"), "profile training:read training:write workouts:read activities:write live:read live:location live:control");
 
   assert.equal(await xert.completeLogin(`${REDIRECT}&code=c1&state=${url.searchParams.get("state")}`), true);
   assert.equal(xert.connected, true);
